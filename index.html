@@ -1,0 +1,1783 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <title>SM Portal – PT LARIS</title>
+  <style>
+    /* ==== Modern global scrollbar ==== */
+    :root{
+      --scroll-track: rgba(255,255,255,.06);
+      --scroll-thumb: rgba(90,163,255,.55);
+      --scroll-thumb-hover: rgba(90,163,255,.85);
+    }
+    :root[data-theme="light"]{
+      --scroll-track: rgba(15,23,42,.08);
+      --scroll-thumb: rgba(37,99,235,.45);
+      --scroll-thumb-hover: rgba(37,99,235,.70);
+    }
+    /* ====== SERAGAMKAN UKURAN TOOLBAR ARSIP ====== */
+    #archiveControls .pill.arch,
+    #archiveControls select,
+    #archiveControls .btn {
+      height: 42px;
+      min-width: 120px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 16px;
+      box-sizing: border-box;
+      white-space: nowrap;
+    }
+
+    /* biar semua tombol sejajar dan konsisten jaraknya */
+    #archiveControls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* perbaiki select agar panah sejajar vertikal */
+    #archiveControls select {
+      appearance: none;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--bd);
+      padding-right: 32px;
+      background-image: linear-gradient(45deg, transparent 50%, var(--text) 50%),
+        linear-gradient(135deg, var(--text) 50%, transparent 50%);
+      background-position: calc(100% - 16px) calc(50% - 3px),
+        calc(100% - 11px) calc(50% - 3px);
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+
+    /* hover efek halus */
+    #archiveControls .btn:hover,
+    #archiveControls .pill.arch:hover,
+    #archiveControls select:hover {
+      transform: translateY(-1px);
+      transition: all 0.15s ease;
+    }
+
+    /* khusus tombol kembali biar tetap terlihat sebagai tombol utama */
+    #archiveControls .btn-primary {
+      min-width: 100px;
+    }
+
+
+    /* Firefox */
+    html{
+      scrollbar-width: thin;
+      scrollbar-color: var(--scroll-thumb) transparent;  /* thumb | track */
+      scroll-behavior: smooth;                           /* halus saat anchor/JS scroll */
+      scrollbar-gutter: stable both-edges;               /* cegah layout loncat saat muncul scrollbar */
+    }
+
+    /* WebKit (Chrome, Edge, Opera, Safari) */
+    ::-webkit-scrollbar{
+      width: 10px;                /* tebal vertical */
+      height: 10px;               /* tebal horizontal (kalau ada) */
+    }
+    ::-webkit-scrollbar-track{
+      background: var(--scroll-track);
+      border-radius: 999px;
+      margin-block: 6px;          /* kasih jarak atas-bawah biar tidak nempel */
+    }
+    ::-webkit-scrollbar-thumb{
+      border-radius: 999px;
+      background:
+        linear-gradient(180deg, var(--brand, #5aa3ff), var(--brand-2, #ff9e48)) border-box;
+      box-shadow: 0 2px 6px rgba(0,0,0,.25);
+      min-height: 40px;           /* biar tidak terlalu pendek */
+      border: 3px solid transparent; /* bikin efek “pill” (lihat background-clip) */
+      background-clip: padding-box;
+      opacity: .9;
+    }
+    ::-webkit-scrollbar-thumb:hover{
+      background:
+        linear-gradient(180deg, var(--scroll-thumb-hover), var(--brand, #5aa3ff));
+    }
+
+    /* sudut elemen scrollable */
+    ::-webkit-scrollbar-corner{
+      background: transparent;
+    }
+
+    /* ==== Optional: untuk area scroll tertentu (table/calendar) kalau mau lebih tipis ==== */
+    #listCard .section,
+    .cal-card{
+      scrollbar-width: thin;
+      scrollbar-color: var(--scroll-thumb) transparent;
+    }
+    #listCard .section::-webkit-scrollbar,
+    .cal-card::-webkit-scrollbar{
+      width: 8px;
+      height: 8px;
+    }
+    /* Batasi textarea hanya bisa resize vertikal */
+    textarea {
+      resize: vertical;     /* hanya atas-bawah */
+      width: 100%;          /* lebar mengikuti container */
+      min-height: 110px;    /* bebas atur default tinggi */
+      overflow: auto;       /* munculkan scroll bila tinggi minimum tercapai */
+    }
+
+    /* Khusus textarea di dalam modal juga ikut aturan ini */
+    .modal textarea {
+      resize: vertical;
+    }
+
+
+
+    /* Biar teks panjang tidak melebar ke samping di modal preview */
+    .previewCaption{
+      white-space: pre-wrap;      /* hormati \n dari textarea */
+      overflow-wrap: anywhere;    /* boleh patah di mana saja */
+      word-break: break-word;     /* jaga-jaga untuk kata super panjang */
+      line-height: 1.5;
+    }
+
+    /* (opsional) amankan juga elemen lain dari teks panjang */
+    td, .chip, .pill {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    /* (opsional) batasi lebar modal biar nyaman */
+    .modal .box{
+      max-width: min(720px, 92vw);
+    }
+
+
+    /* ===== Hover Bounce Animation for Buttons ===== */
+    @keyframes bounceHover {
+      0%   { transform: translateY(0); }
+      40%  { transform: translateY(-4px); }
+      60%  { transform: translateY(2px); }
+      80%  { transform: translateY(-2px); }
+      100% { transform: translateY(0); }
+    }
+
+    /* aktifkan efek bounce di semua tombol utama */
+    .btn:hover {
+      animation: bounceHover 0.45s ease;
+      transform-origin: center;
+    }
+
+    /* ===== Status chips (unicode + hover anim) ===== */
+    .status-options{
+      display:flex;
+      flex-wrap:wrap;
+      justify-content:center;
+      gap:12px 22px;       /* baris & kolom lebih rapat */
+      margin-top:8px;
+    }
+
+    .status-chip{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:10px 16px; border-radius:999px;
+      font-weight:700; border:2px solid var(--bd);
+      background:transparent; color:var(--text); cursor:pointer;
+      box-shadow:var(--shadow-sm); transition:.18s ease;
+      user-select:none;
+    }
+
+    .status-chip .ico{
+      font-size:18px; line-height:1; display:inline-block;
+      transition:transform .22s ease;
+    }
+    .status-chip:hover{ transform:translateY(-2px); box-shadow:0 10px 22px rgba(0,0,0,.25); }
+    .status-chip:hover .ico{ animation:wiggle .6s ease both; }
+
+    /* warna per-status */
+    .status-draft{      border-color:#f6c52d; box-shadow:inset 0 0 0 1px rgba(246,197,45,.15); }
+    .status-review{     border-color:#4f8dff; box-shadow:inset 0 0 0 1px rgba(79,141,255,.15); }
+    .status-revisi{     border-color:#ef4444; box-shadow:inset 0 0 0 1px rgba(239,68,68,.15); }
+    .status-scheduled{  border-color:#ff9e48; box-shadow:inset 0 0 0 1px rgba(255,158,72,.15); }
+    .status-published{  border-color:#22c55e; box-shadow:inset 0 0 0 1px rgba(34,197,94,.15); }
+
+    /* light theme tweak (opsional) */
+    :root[data-theme="light"] .status-chip{ background:#fff; }
+
+    /* ikon “goyang dikit” */
+    @keyframes wiggle{
+      0%{transform:rotate(0deg)}
+      25%{transform:rotate(-12deg) scale(1.05)}
+      50%{transform:rotate(8deg)}
+      75%{transform:rotate(-6deg)}
+      100%{transform:rotate(0deg)}
+    }
+
+    .btn-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--brand);
+      color: #fff;
+      font-size: 16px;
+      border: none;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+    .btn-icon:hover {
+      background: var(--brand-2);
+      transform: rotate(90deg);
+    }
+    .btn-icon i {
+      pointer-events: none;
+    }
+
+    .btn-note {
+      padding:6px 8px;
+      border-radius:999px;
+      font-size:12px;
+      line-height:1;
+    }
+
+    /* table lebih rapi + tanpa horizontal scroll */
+    #tableWrap .tbl-outer{
+      border:1px solid var(--bd);
+      border-radius:14px;
+      overflow-x:hidden;   /* <— penting, hilangkan scroll horizontal */
+      overflow-y:auto;
+    }
+
+    #tableWrap table{ table-layout:fixed; width:100%; }
+    #tableWrap th, #tableWrap td{
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+
+    /* (opsional) pastikan kolom Title cukup lebar tapi masih nge-ellipsis */
+    #tableWrap th:nth-child(2), #tableWrap td:nth-child(2){
+      max-width: 220px;   /* bisa disesuaikan */
+    }
+
+    table { table-layout: fixed; width: 100%; }
+    th, td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    :root{
+      /* Dark default */
+      --bg:#0b1020; --panel:#11162a; --panel-2:#0f1430;
+      --muted:#9aa3b2; --text:#e7ecf5;
+      --brand:#5aa3ff; --brand-2:#ff9e48;
+      --bd:rgba(255,255,255,.12);
+      --shadow-sm:0 2px 10px rgba(0,0,0,.35);
+      --shadow:0 10px 30px rgba(0,0,0,.5);
+      --ok:#16a34a; --danger:#ef4444;
+      --orange:#ff9e48;
+    }
+    :root[data-theme="light"]{
+      --bg:#f6f8fb; --panel:#ffffff; --panel-2:#ffffff;
+      --muted:#6b7280; --text:#0f172a;
+      --brand:#2563eb; --brand-2:#ff7a1a;
+      --bd:#e5e7eb; --shadow-sm:0 2px 10px rgba(15,23,42,.06);
+      --shadow:0 10px 30px rgba(15,23,42,.08);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:Inter, ui-sans-serif, system-ui;color:var(--text);background:var(--bg)}
+    .bg-layer{position:fixed;inset:0;z-index:-1;pointer-events:none;
+      background:
+      radial-gradient(900px 380px at 20% -10%, rgba(90,163,255,.12), transparent 70%),
+      radial-gradient(900px 380px at 120% 10%, rgba(255,158,72,.10), transparent 70%),
+      var(--bg);
+    }
+    :root[data-theme="light"] .bg-layer{
+      background:
+      radial-gradient(700px 300px at 10% -10%, rgba(37,99,235,.08), transparent 70%),
+      radial-gradient(700px 300px at 110% 10%, rgba(255,122,26,.08), transparent 70%),
+      var(--bg);
+    }
+    .wrap{max-width:1160px;margin:0 auto;padding:26px}
+
+    /* Header */
+    .hero{display:flex;gap:16px;align-items:center;margin-bottom:18px}
+    .logo{width:48px;height:48px;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.85);box-shadow:0 0 10px rgba(37,99,235,.25)}
+    .logo img{width:100%;height:100%;object-fit:contain;padding:6px;border-radius:12px;background:rgba(255,255,255,.6)}
+    .title h1{margin:0;font-size:26px}
+    .title p{margin:6px 0 0;color:var(--muted);font-size:13px}
+
+    /* Theme toggle */
+    .theme-toggle{position:fixed;right:16px;top:16px;z-index:90;border:1px solid var(--bd);
+      background:var(--panel);color:var(--text);border-radius:999px;padding:8px 12px;font-weight:700;
+      box-shadow:var(--shadow);cursor:pointer}
+
+    /* Cards */
+    .card {
+      background: var(--panel-2);
+      border: 2px solid rgba(255,158,72,0.6); /* oranye lebih tegas */
+      border-radius: 20px;                    /* sedikit lebih melengkung */
+      padding: 22px;                          /* ruang dalam biar proporsional */
+      box-shadow: 0 0 16px rgba(255,158,72,0.15); /* efek glow lembut */
+    }
+
+    #authCard,#listCard{border-color:rgba(255,158,72,.55)}
+    .section{margin:14px 0}
+
+    /* Inputs */
+    input,select,textarea{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--bd);
+      background:rgba(255,255,255,.04);color:var(--text);outline:none;transition:.18s ease}
+    :root[data-theme="light"] input,:root[data-theme="light"] select,:root[data-theme="light"] textarea{background:#fff}
+    input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(90,163,255,.15);border-color:var(--brand)}
+
+    /* Buttons */
+    .btn{appearance:none;border:none;padding:10px 14px;border-radius:12px;font-weight:600;cursor:pointer;
+      display:inline-flex;align-items:center;gap:8px}
+    .btn-ghost{background:var(--panel);border:1px solid var(--bd);color:var(--text);box-shadow:var(--shadow-sm)}
+    .btn-ok{background:linear-gradient(135deg,#10b981,#059669);color:#fff}
+    .btn-danger{background:linear-gradient(135deg,#f87171,#ef4444);color:#fff}
+    .btn-primary{background:linear-gradient(135deg,#4f8dff,#2563eb);color:#fff}
+    .btn-mini{padding:8px 10px;border-radius:10px;font-size:12px}
+
+    /* Tabs */
+    .tabs{display:flex;gap:10px;margin:16px 0}
+    .tab{padding:10px 16px;border:1px solid var(--bd);border-radius:999px;color:var(--muted);cursor:pointer;background:var(--panel);box-shadow:var(--shadow-sm);white-space:nowrap}
+    .tab.active{color:#fff;background:linear-gradient(135deg,var(--brand),#3b82f6);border-color:transparent}
+
+    /* Table */
+    table{width:100%;border-collapse:separate;border-spacing:0}
+    th,td{padding:12px;border-bottom:1px solid var(--bd);font-size:13px;background:var(--panel-2)}
+    th{color:#cbd5e1;text-align:left;font-weight:700}
+    :root[data-theme="light"] th{color:#334155}
+    tr:hover td{background:rgba(255,255,255,.03)}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--bd);background:var(--panel);font-size:12px}
+    .pill.ok{border-color:rgba(22,163,74,.25);background:rgba(16,185,129,.14)}
+    .pill.warn{border-color:rgba(239,68,68,.25);background:rgba(248,113,113,.16)}
+    .pill.arch{border-color:rgba(37,99,235,.25);background:rgba(59,130,246,.14)}
+
+    .aksi{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+
+    /* Calendar */
+    .cal-card{background:var(--panel-2);border:1px solid var(--bd);border-radius:18px;padding:16px}
+    .cal-header{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:8px;position:relative}
+    .cal-nav{position:absolute;left:0;right:0;display:flex;justify-content:space-between;pointer-events:none}
+    .cal-btn{pointer-events:auto}
+    .cal-title{margin:0;color:var(--muted);font-size:18px}
+    .calendar{display:grid;grid-template-columns:repeat(7, minmax(120px,1fr));gap:10px;max-width:100%;margin:10px auto}
+    .dow{color:var(--muted);font-weight:700;text-align:center}
+    .day{
+      border:1px solid var(--bd);border-radius:16px;min-height:120px;padding:10px;background:var(--panel);
+      box-shadow:var(--shadow-sm);transition:transform .12s ease, border-color .2s ease, box-shadow .2s ease;
+      position:relative;overflow:hidden
+    }
+    .day:hover{transform:translateY(-2px);border-color:rgba(90,163,255,.45);box-shadow:0 8px 22px rgba(0,0,0,.25)}
+    .dayHeader{display:flex;justify-content:space-between;color:#9aa3b2;font-size:12px;margin-bottom:6px}
+    .chip{
+    display:inline-flex;align-items:center;gap:8px;margin:6px 4px 0 0;
+    padding:6px 10px;border-radius:12px;border:1px solid var(--bd);
+    background:linear-gradient(135deg, rgba(37,99,235,.08), rgba(255,122,26,.12));
+    font-size:12px;
+    cursor:grab;
+
+    /* tambahkan ini: */
+    color:var(--text);
+    text-decoration:none;
+    }
+     .chip:hover{ opacity:.9 }
+
+
+    /* Modal */
+      .modal{
+      position:fixed;inset:0;
+      background:rgba(2,8,23,.45);
+      display:none;align-items:center;justify-content:center;
+      backdrop-filter:blur(3px);
+      z-index:2000; /* biar tampil di atas semua */
+    }
+
+    .modal .box{width:min(560px,92vw);background:var(--panel-2);border:1px solid var(--bd);border-radius:18px;padding:18px;box-shadow:var(--shadow);color:var(--text);animation:pop .16s ease}
+    @keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+    .progress{position:fixed;inset:0 auto auto 0;height:3px;background:linear-gradient(90deg,var(--brand),var(--brand-2));box-shadow:0 0 12px rgba(37,99,235,.35);width:0%;z-index:120;transition:width .25s ease}
+    .toast{position:fixed;right:16px;bottom:16px;background:var(--panel-2);color:var(--text);padding:12px 14px;border-radius:12px;font-weight:700;box-shadow:var(--shadow);display:none;z-index:140;border:1px solid var(--bd)}
+
+    /* Responsive table -> cards */
+    @media (max-width:680px){
+      table thead{display:none}
+      table, tbody, tr, td{display:block;width:100%}
+      table tr{border:1px solid var(--bd);border-radius:12px;box-shadow:var(--shadow-sm);margin-bottom:12px;background:var(--panel-2)}
+      table td{border:none;border-bottom:1px solid var(--bd);padding:10px 12px}
+      table td:last-child{border-bottom:none}
+      table td::before{content:attr(data-label);font-weight:700;color:#cbd5e1;display:block;margin-bottom:4px}
+      .aksi{justify-content:flex-start}
+      .calendar{grid-template-columns:repeat(7, minmax(90px,1fr))}
+      .day{min-height:96px}
+    }
+    /* Status picker style */
+    .status-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 13px;
+      border: 1.5px solid transparent;
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .status-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(0,0,0,0.25);
+    }
+
+    /* Warna tombol sesuai status */
+    .status-draft {
+      border-color: #facc15;
+      background: rgba(250,204,21,0.12);
+      color: #facc15;
+    }
+    .status-review {
+      border-color: #60a5fa;
+      background: rgba(96,165,250,0.12);
+      color: #60a5fa;
+    }
+    .status-revisi {
+      border-color: #ef4444;
+      background: rgba(239,68,68,0.12);
+      color: #ef4444;
+    }
+    .status-scheduled {
+      border-color: #fb923c;
+      background: rgba(251,146,60,0.12);
+      color: #fb923c;
+    }
+    .status-published {
+      border-color: #22c55e;
+      background: rgba(34,197,94,0.12);
+      color: #22c55e;
+    }
+    /* === STATUS PICKER GRID === */
+  .status-grid {
+    display: grid;
+    grid-template-areas:
+      "draft review revisi"
+      "scheduled published published";
+    justify-content: center;
+    align-items: center;
+    gap: 14px 22px; /* vertikal 14px, horizontal 22px */
+    margin-bottom: 28px;
+  }
+
+  /* Penempatan tiap tombol */
+  .status-btn:nth-child(1) { grid-area: draft; }
+  .status-btn:nth-child(2) { grid-area: review; }
+  .status-btn:nth-child(3) { grid-area: revisi; }
+  .status-btn:nth-child(4) { grid-area: scheduled; }
+  .status-btn:nth-child(5) { grid-area: published; }
+
+  /* Tombol close di bawah tengah */
+  .close-btn {
+    background: #ef4444 !important;
+    color: #fff !important;
+    border: none !important;
+    border-radius: 999px;
+    padding: 10px 22px;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    transition: all 0.2s ease;
+  }
+  .close-btn:hover {
+    background: #dc2626 !important;
+    transform: translateY(-1px);
+  }
+  
+/* === Penyesuaian posisi judul & tombol Tutup di modal status === */
+
+  /* Naikkan posisi tulisan "Pilih Status" */
+  #statusModal h3 {
+    margin-top: -70px !important;  /* semakin negatif, makin naik */
+    margin-bottom: 24px !important;
+  }
+
+  /* Turunkan posisi tombol Tutup */
+  #statusModal .close-btn {
+    margin-top: 24px !important;  /* tambah angka untuk lebih ke bawah */
+  }
+  /* === Lebarkan modal "Pilih Status" === */
+#statusModal .box {
+  min-width: 480px;        /* ubah ke 520px kalau mau lebih besar */
+  padding: 100px 5px;      /* ruang dalam: atas-bawah 32px, kanan-kiri 40px */
+  border-radius: 20px;     /* biar sudutnya tetap lembut */
+}
+
+@media (max-width: 600px) {
+  #statusModal .box {
+    min-width: 90%;        /* responsif di HP */
+    padding: 24px 20px;
+  }
+}
+/* === Spacing antar card (Uploader, Tambah Konten, dst) === */
+#authCard {
+  margin-bottom: 24px;   /* tambahkan jarak di bawah card Uploader */
+}
+
+#uploaderPanel {
+  margin-top: 24px;      /* jarak atas kecil biar rapi */
+  margin-bottom: 24px;   /* jarak bawah juga biar ke Daftar Konten agak lega */
+}
+/* === Spacing antara tabs (Table/Calendar) dan Daftar Konten === */
+.tabs {
+  margin-bottom: 24px;   /* tambahkan jarak di bawah tombol Table View / Calendar View */
+}
+
+#listCard {
+  margin-top: 24px;      /* opsional: jarak tambahan kecil di atas daftar konten */
+}
+/* === Styling Kalender biar selaras dengan card lain === */
+#calendarPanel {
+  margin-top: 20px;                       /* jarak antara tabs dan kalender */
+  background: var(--panel-2);
+  border: 2px solid rgba(255,158,72,0.6); /* border oranye lembut */
+  border-radius: 20px;
+  padding: 22px;
+  box-shadow: 0 0 16px rgba(255,158,72,0.12); /* efek glow halus */
+}
+
+/* Biar grid kalender nggak terlalu mepet ke tepi */
+#calendar {
+  margin-top: 16px;
+  margin-bottom: 10px;
+  gap: 12px; /* kasih ruang antar hari */
+}
+
+/* Responsif di layar kecil */
+@media (max-width: 768px) {
+  #calendarPanel {
+    margin-top: 16px;
+    padding: 16px;
+    border-radius: 16px;
+  }
+}
+/* ====== TABLE: rapi, pas kolom, tanpa scroll ====== */
+#tableWrap {
+  overflow-x: hidden;      /* pastikan ga bikin scroll */
+}
+
+#tableWrap table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;      /* biar lebar kolom fleksibel, bukan fixed */
+}
+
+/* Header & cell uniform */
+#tableWrap th, #tableWrap td {
+  padding: 12px 14px;
+  font-size: 13px;
+  text-align: left;
+  vertical-align: middle;
+  background: var(--panel-2);
+  white-space: nowrap;          /* cegah melebar gara2 teks panjang */
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#tableWrap th {
+  color: var(--muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--bd);
+}
+
+/* Light mode tetap bersih */
+:root[data-theme="light"] #tableWrap th,
+:root[data-theme="light"] #tableWrap td {
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+  color: #0f172a;
+}
+
+/* Lebar kolom — total 100% (NO scroll) */
+#tableWrap th:nth-child(1), #tableWrap td:nth-child(1){ width: 16%; } /* PostID */
+#tableWrap th:nth-child(2), #tableWrap td:nth-child(2){ width: 22%; white-space: normal; } /* Title boleh wrap */
+#tableWrap th:nth-child(3), #tableWrap td:nth-child(3){ width: 12%; } /* Platform */
+#tableWrap th:nth-child(4), #tableWrap td:nth-child(4){ width: 12%; text-align:center; } /* Status */
+#tableWrap th:nth-child(5), #tableWrap td:nth-child(5){ width: 15%; } /* Schedule */
+#tableWrap th:nth-child(6), #tableWrap td:nth-child(6){ width: 9%;  } /* Assets */
+#tableWrap th:nth-child(7), #tableWrap td:nth-child(7){ width: 14%; text-align:center; } /* Aksi */
+
+/* Tombol di kolom aksi tetap rapi di tengah & tidak melebar */
+.aksi{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  flex-wrap:nowrap;
+}
+
+/* Link file terlihat konsisten */
+#tableWrap td:nth-child(6) a{
+  color: var(--brand);
+  text-decoration: none;
+  font-weight: 500;
+}
+#tableWrap td:nth-child(6) a:hover{ text-decoration: underline; }
+
+
+
+  </style>
+</head>
+<body>
+  <div class="bg-layer"></div>
+  <button id="themeToggle" class="theme-toggle">🌙 Dark</button>
+  <div id="progress" class="progress"></div>
+  <div id="toast" class="toast">Tersimpan</div>
+
+  <!-- ===== CONTENT ===== -->
+  <div class="wrap">
+    <div class="hero">
+      <div class="logo"><img src="https://lh3.googleusercontent.com/d/1SmL3D_eItXwOm90cl_1KIAUijf7FBvIv=s600" alt="Logo"></div>
+      <div class="title">
+        <h1>Social Media Portal – PT LARIS</h1>
+        <p>Kelola konten: unggah, review, jadwal, dan publikasi.</p>
+      </div>
+    </div>
+
+    <!-- Auth -->
+    <div id="authCard" class="card">
+      <div style="display:flex;gap:16px;align-items:center;justify-content:space-between">
+        <div>
+          <h3 style="margin:0 0 6px">Uploader</h3>
+          <p style="margin:0;color:var(--muted)">Login dengan email Uploader untuk mengunggah konten.</p>
+        </div>
+        <div class="auth-actions" style="display:flex;gap:8px;align-items:center;min-width:360px">
+          <input id="loginEmail" placeholder="Uploader@gmail.com"/>
+          <button class="btn btn-primary" id="btnLogin" onclick="login()">Login</button>
+          <button class="btn btn-ghost" id="btnLogout" onclick="logout()" style="display:none">Logout</button>
+        </div>
+      </div>
+      <div id="loginMsg" style="color:#ef4444;margin-top:10px;font-size:12px"></div>
+    </div>
+
+    <!-- Tabs (posisi lama; untuk Manager) -->
+    <div class="tabs" id="tabsTop">
+      <div class="tab active" id="tabTable" onclick="switchTab('table')">Table View</div>
+      <div class="tab" id="tabCal" onclick="switchTab('calendar')">Calendar View</div>
+    </div>
+
+
+    <!-- Uploader form -->
+    <div id="uploaderPanel" class="card" style="display:none">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+        <h3 style="margin:0">Tambah Konten</h3>
+        <span class="pill">Uploader</span>
+      </div>
+
+      <!-- judul, platform, jadwal -->
+      <div class="section" style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px">
+        <input id="title" placeholder="Judul" />
+        <select id="platform">
+          <option>Instagram</option>
+          <option>TikTok</option>
+          <option>Facebook</option>
+          <option>YouTube</option>
+        </select>
+        <input id="scheduledAt" type="datetime-local" />
+      </div>
+
+      <!-- caption saja (notes dihapus) -->
+      <div class="section">
+        <textarea id="caption" rows="4" placeholder="Caption..."></textarea>
+      </div>
+
+      <!-- unggah file -->
+      <div class="section" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <input id="assets" type="file" multiple />
+        <span style="color:var(--muted);font-size:12px">
+          Bisa unggah beberapa file (gambar/video)
+        </span>
+      </div>
+
+      <!-- tombol -->
+      <div class="section" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="submitContent()">Simpan Draft</button>
+        <button class="btn btn-ghost" onclick="submitAndSendReview()">Simpan & Kirim Review</button>
+      </div>
+    </div>
+
+    <!-- Tabs (KHUSUS UPLOADER; muncul di atas Daftar Konten) -->
+    <div class="tabs" id="tabsUploader" style="display:none; margin:18px 0 10px">
+      <div class="tab active" id="tabTable2" onclick="switchTab('table')">Table View</div>
+      <div class="tab" id="tabCal2" onclick="switchTab('calendar')">Calendar View</div>
+    </div>
+
+    <!-- List -->
+    <div id="listCard" class="card">
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:8px">
+        <h3 style="margin:0;flex:1">Daftar Konten</h3>
+
+        <!-- RIGHT CONTROLS -->
+        <div id="activeControls" style="display:flex;gap:10px;align-items:center;min-width:320px;justify-content:flex-end">
+          <select id="statusFilter" onchange="renderTable()" style="width:100%;max-width:220px">
+            <option value="">Semua Status</option>
+          </select>
+          <button class="btn btn-ghost btn-mini" onclick="toggleArchive()">📦 Arsip</button>
+        </div>
+
+        <div id="archiveControls" style="display:none;gap:10px;align-items:center;justify-content:flex-end;min-width:360px">
+          <span class="pill arch">Archive</span>
+          <select id="archiveMonth" onchange="renderTable()" style="width:100%;max-width:100px">
+            <option value="">Pilih Bulan</option>
+          </select>
+          <button class="btn btn-ghost btn-mini" onclick="downloadArchiveCsv()">Download CSV</button>
+          <button class="btn btn-primary btn-mini" onclick="toggleArchive()"> Kembali</button>
+        </div>
+      </div>
+
+      <div id="tableWrap" class="section"></div>
+    </div>
+
+    <!-- Calendar -->
+    <div id="calendarPanel" class="cal-card" style="display:none">
+      <div class="cal-header">
+        <div class="cal-nav">
+          <button class="btn btn-ghost cal-btn" onclick="prevMonth()">◀</button>
+          <button class="btn btn-ghost cal-btn" onclick="nextMonth()">▶</button>
+        </div>
+        <h3 id="calTitle" class="cal-title">—</h3>
+      </div>
+      <div class="calendar" id="calendar"></div>
+    </div>
+  </div>
+
+  <!-- Modal: CATATAN REVISI (Uploader melihat komentar & lampiran) -->
+  <div id="revNoteModal" class="modal">
+    <div class="box">
+      <h3 style="margin-top:0">Catatan Revisi</h3>
+      <div id="revNoteBody" class="section" style="color:var(--muted)"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn btn-primary" onclick="closeRevNote()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: PREVIEW -->
+  <div id="previewModal" class="modal" style="display:none">
+    <div class="box">
+      <h3 style="margin-top:0">Preview Konten</h3>
+      <div id="previewBody" class="section" style="color:var(--muted)"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn btn-primary" onclick="closePreview()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: DETAIL KONTEN (khusus uploader) -->
+  <div id="detailModal" class="modal">
+    <div class="box">
+      <h3 style="margin-top:0">Detail Konten</h3>
+      <div id="detailBody" class="section" style="color:var(--muted);white-space:pre-wrap"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn btn-primary" onclick="closeDetail()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: REVISI (Manager menandai revisi) -->
+  <div id="revModal" class="modal"><div class="box">
+    <h3 style="margin-top:0">Revisi Konten</h3>
+    <div class="section"><textarea id="revComment" rows="4" placeholder="Komentar..."></textarea></div>
+    <div class="section"><input id="revFile" type="file"/></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-ghost" onclick="closeRev()">Batal</button>
+      <button class="btn btn-primary" onclick="submitRev()">Kirim Revisi</button>
+    </div>
+  </div></div>
+
+  
+  <!-- Modal: UPLOAD REVISI (Uploader mengganti aset) -->
+  <div id="reuploadModal" class="modal">
+    <div class="box">
+      <h3 style="margin-top:0">Upload Revisi</h3>
+
+      <div class="section">
+        <label style="font-weight:700;display:block;margin-bottom:6px">Revisi Caption (jika ada)</label>
+        <textarea id="reuploadCaption" rows="4" placeholder="Tulis caption hasil revisi (boleh kosong jika tidak mengubah)"></textarea>
+      </div>
+
+      <div class="section">
+        <label style="font-weight:700;display:block;margin-bottom:6px">Ganti Aset </label>
+        <input id="reuploadFiles" type="file" multiple />
+        <div style="color:var(--muted);font-size:12px;margin-top:6px">Bisa unggah satu atau beberapa file, atau hanya ubah caption tanpa file</div>
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn btn-ghost" onclick="closeReupload()">Batal</button>
+        <button class="btn btn-primary" onclick="submitReupload()">Kirim</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Modal: SETUJUI & JADWALKAN -->
+  <div id="schedModal" class="modal"><div class="box">
+    <h3 style="margin-top:0">Setujui & Jadwalkan</h3>
+    <div class="section">
+      <label style="font-weight:700;display:block;margin-bottom:6px">Tanggal & Jam tayang (opsional)</label>
+      <input id="schedInput" type="datetime-local">
+    </div>
+    <div class="section">
+      <label style="font-weight:700;display:block;margin-bottom:6px">Catatan </label>
+      <textarea id="schedNote" rows="3" placeholder="Catatan tambahan (opsional)"></textarea>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-ghost" onclick="closeSched()">Batal</button>
+      <button class="btn btn-ok" onclick="confirmApprove()">Simpan</button>
+    </div>
+  </div></div>
+
+  <!-- Modal: STATUS PICKER (Uploader) -->
+  <div id="statusModal" class="modal">
+    <div class="box" style="text-align:center">
+      <h3 style="margin-top:0;margin-bottom:18px;font-size:18px;font-weight:700">Pilih Status</h3>
+
+      <div id="statusOptions" class="section status-grid"></div>
+
+      <button class="btn btn-danger close-btn" onclick="closeStatusPicker()">Tutup</button>
+    </div>
+  </div>
+
+
+  <!-- Modal: CONFIRM (styled) -->
+  <div id="confirmModal" class="modal">
+    <div class="box">
+      <h3 style="margin-top:0">Konfirmasi</h3>
+      <div id="confirmMsg" class="section" style="color:var(--muted)"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn btn-ghost" onclick="hideConfirm()">Batal</button>
+        <button class="btn btn-ok" onclick="confirmYes()">Ya, lanjut</button>
+      </div>
+    </div>
+  </div>
+
+
+<script>
+/* ================== STATE ================== */
+let MY = { role: 'manager', email: '' };
+let STATUSES = [];
+let DATA = [];
+let REV_TARGET = null;
+let APPROVE_TARGET = null;
+let UPDATING_FROM_STATUS_PICKER = null;
+
+/* ====== SESSION STORAGE (persist across refresh) ====== */
+const LS = {
+  get: (k) => { try { return JSON.parse(localStorage.getItem('sm_'+k)); } catch(_) { return null; } },
+  set: (k, v) => localStorage.setItem('sm_'+k, JSON.stringify(v)),
+  del: (k) => localStorage.removeItem('sm_'+k)
+};
+
+/* Pulihkan session saat halaman dibuka */
+function restoreSession(){
+  // role & email
+  const role  = LS.get('role');
+  const email = LS.get('email');
+
+  if (role === 'uploader' && email){
+    MY.role = 'uploader';
+    MY.email = email;
+    const up = document.getElementById('uploaderPanel');
+    if (up) up.style.display = '';
+  } else {
+    MY.role = 'manager';
+    MY.email = '';
+    const up = document.getElementById('uploaderPanel');
+    if (up) up.style.display = 'none';
+  }
+
+  // posisi tab & arsip (opsional)
+  const savedTab = LS.get('tab') || 'table';
+  const savedArchive = LS.get('archive') === 1;
+  ARCHIVE_MODE = savedArchive;
+
+  // sinkronkan UI tab
+  setTabActive(savedTab);
+  switchTab(savedTab);
+
+  // render tombol login/logout & posisi tabs uploader/manager
+  renderAuthUI();
+
+  // load data
+  load();
+}
+
+function openRevNote(postId){
+  const r = (DATA || []).find(x => String(x.PostID) === String(postId));
+  if(!r){ alert('Data tidak ditemukan'); return; }
+
+  // Ambil komentar (Notes) & lampiran (LampiranKomentarURLs)
+  const comment = String(r.Notes || '').trim();
+  const attachments = splitAssets(r.LampiranKomentarURLs);
+
+  let html = '';
+  html += `<div style="white-space:pre-wrap;color:var(--text)">${escapeHtml(comment || '— Tidak ada komentar —')}</div>`;
+  if (attachments.length){
+    html += `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">` +
+      attachments.map((u,i)=>`<a class="chip" href="${u}" target="_blank" rel="noopener">lampiran ${i+1}</a>`).join('') +
+      `</div>`;
+  }
+
+  document.getElementById('revNoteBody').innerHTML = html;
+  document.getElementById('revNoteModal').style.display = 'flex';
+}
+function closeRevNote(){
+  document.getElementById('revNoteModal').style.display = 'none';
+}
+
+
+/* Archive toggle */
+let ARCHIVE_MODE = false; // false = Active View, true = Archive View
+
+/* ================== THEME ================== */
+function applyTheme(theme){
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('theme', theme);
+  const tBtn = document.getElementById('themeToggle');
+  if (tBtn){ tBtn.textContent = theme==='light' ? '🌙 Dark' : '☀️ Light'; }
+}
+(function initTheme(){
+  const saved = localStorage.getItem('theme');
+  applyTheme(saved || 'dark');
+})();
+document.getElementById('themeToggle').addEventListener('click', ()=>{
+  applyTheme((document.documentElement.getAttribute('data-theme')==='light') ? 'dark' : 'light');
+});
+
+// ==== Modal Detail (Uploader) ====
+function openDetail(postId){
+  const r = (DATA || []).find(x => String(x.PostID) === String(postId));
+  if(!r){ alert('Data tidak ditemukan'); return; }
+
+  const title   = r.Title || '(tanpa judul)';
+  const caption = r.Caption || '(tanpa caption)';
+
+  const html = `
+    <div style="font-weight:700">${escapeHtml(title)}</div>
+    <div style="margin-top:8px">${escapeHtml(caption)}</div>
+  `;
+  document.getElementById('detailBody').innerHTML = html;
+  document.getElementById('detailModal').style.display = 'flex';
+}
+
+function closeDetail(){
+  document.getElementById('detailModal').style.display = 'none';
+}
+
+
+/* ================== HELPERS ================== */
+function startProgress(){ const p=document.getElementById('progress'); if(!p) return; p.style.width='0%'; requestAnimationFrame(()=>{p.style.width='72%'}); }
+function endProgress(){ const p=document.getElementById('progress'); if(!p) return; p.style.width='100%'; setTimeout(()=>{p.style.width='0%';}, 360); }
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg||'Berhasil'; t.style.display='block'; setTimeout(()=>t.style.display='none',1900); }
+function toBase64(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file); }); }
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[c])); }
+function resetUploaderForm(){
+  const el = (id)=>document.getElementById(id);
+
+  // input/textarea
+  if (el('title'))       el('title').value = '';
+  if (el('caption'))     el('caption').value = '';
+  if (el('notes'))       el('notes').value = '';
+  if (el('scheduledAt')) el('scheduledAt').value = '';
+
+  // select platform -> balik ke opsi pertama
+  if (el('platform')) el('platform').selectedIndex = 0;
+
+  // file input
+  const f = el('assets');
+  if (f){
+    try { f.value = ''; } catch(_) {}
+    // cara yang lebih "bersih" di sebagian browser:
+    try {
+      const dt = new DataTransfer();
+      f.files = dt.files;
+    } catch(_){}
+  }
+
+  // fokus kembali ke judul biar siap input lagi
+  el('title')?.focus();
+}
+
+
+// --- Sinkronkan 'active' di kedua bar tabs (atas & atas-daftar) ---
+function setTabActive(tab){
+  const onTable = (tab === 'table');
+  const onCal   = (tab === 'calendar');
+  document.getElementById('tabTable')?.classList.toggle('active', onTable);
+  document.getElementById('tabCal')?.classList.toggle('active', onCal);
+  document.getElementById('tabTable2')?.classList.toggle('active', onTable);
+  document.getElementById('tabCal2')?.classList.toggle('active', onCal);
+}
+
+// --- Tampilkan bar tabs sesuai role (Manager=atas; Uploader=atas daftar) ---
+function positionTabs(){
+  const isUploader = (MY.role === 'uploader' && !!MY.email);
+  const topBar = document.getElementById('tabsTop');
+  const upBar  = document.getElementById('tabsUploader');
+  if (topBar) topBar.style.display = isUploader ? 'none' : 'flex';
+  if (upBar)  upBar.style.display  = isUploader ? 'flex' : 'none';
+}
+
+/* LOCAL → ISO with timezone (hindari geser H+/-) */
+function toISOLocal(date){
+  const pad=n=>String(n).padStart(2,'0');
+  const off=-date.getTimezoneOffset();  // minutes
+  const sign = off>=0 ? '+' : '-';
+  const hh = pad(Math.floor(Math.abs(off)/60));
+  const mm = pad(Math.abs(off)%60);
+  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${sign}${hh}:${mm}`;
+}
+
+/* Date helpers for archive */
+function monthKeyFromDate(d){
+  if (!(d instanceof Date) || isNaN(d)) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  return `${y}-${m}`;
+}
+function monthLabel(ym){
+  if (!ym) return 'Semua Bulan';
+  const [y,m]=ym.split('-').map(x=>parseInt(x,10));
+  const dt = new Date(y, (m||1)-1, 1);
+  return dt.toLocaleString(undefined,{month:'long', year:'numeric'});
+}
+/* ===== Custom Confirm Helpers ===== */
+let _CONFIRM_CB = null;
+function showConfirm(message, onYes){
+  document.getElementById('confirmMsg').textContent = message || 'Yakin?';
+  _CONFIRM_CB = typeof onYes === 'function' ? onYes : null;
+  document.getElementById('confirmModal').style.display = 'flex';
+}
+function hideConfirm(){
+  _CONFIRM_CB = null;
+  document.getElementById('confirmModal').style.display = 'none';
+}
+function confirmYes(){
+  const cb = _CONFIRM_CB;
+  hideConfirm();
+  if (cb) cb();
+}
+// --- ambil nilai pertama yang ada dari beberapa kemungkinan key
+function pick(r, keys){
+  for (const k of keys){
+    if (r && r[k] != null && String(r[k]).trim() !== '') return r[k];
+  }
+  return '';
+}
+
+// --- ubah 1 row jadi schema baku agar renderTable/openPreview konsisten
+function normalizeRow(r){
+  return {
+    PostID:            pick(r, ['PostID','Post Id','ID','Id','postId']),
+    Title:             pick(r, ['Title','Judul','title']),
+    Platform:          pick(r, ['Platform','Platfrom','Platfom','platform']),
+    Caption:           pick(r, ['Caption','Deskripsi','caption']),
+    AssetURLs:         pick(r, ['AssetURLs','Asset URLs','Asset URL','Assets','Files','FileURLs']),
+    Status:            pick(r, ['Status','status']),
+    ScheduledAt:       pick(r, ['ScheduledAt','Schedule','Jadwal','scheduledAt']),
+    PublishedAt:       pick(r, ['PublishedAt','publishedAt']),
+    UploaderEmail:     pick(r, ['UploaderEmail','Email','email']),
+    Notes:             pick(r, ['Notes','Catatan']),
+    UpdatedAt:         pick(r, ['UpdatedAt','UpdateAt','updatedAt']),
+    CreatedAt:         pick(r, ['CreatedAt','createdAt']),
+    CalendarEventId:   pick(r, ['CalendarEventId','Calendar Id','CalendarID']),
+    LampiranKomentarURLs: pick(r, ['LampiranKomentarURLs','Lampiran','LampiranURLs'])
+  };
+}
+
+// --- pecah string asset jadi array link, tahan CRLF, koma, semicolon
+function splitAssets(str){
+  return String(str||'')
+    .split(/\r?\n|,|;/)
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+/* ================== TABS ================== */
+let CAL_HAS_RENDERED = false;
+function switchTab(tab){
+  const listCard = document.getElementById('listCard');
+  const calPanel = document.getElementById('calendarPanel');
+
+  setTabActive(tab);
+
+  if(tab==='table'){
+    listCard.style.display='block';
+    calPanel.style.display='none';
+  } else {
+    listCard.style.display='none';
+    calPanel.style.display='block';
+    if(!CAL_HAS_RENDERED){ renderCalendar(); CAL_HAS_RENDERED=true; } else { renderCalendar(); }
+  }
+
+  // SIMPAN TAB
+  LS.set('tab', tab);
+}
+
+
+/* ================== AUTH & LOAD ================== */
+function enterManager(){
+  MY.role = 'manager';
+  document.getElementById('uploaderPanel').style.display='none';
+  load();
+}
+function login(){
+  const email = document.getElementById('loginEmail').value.trim();
+  document.getElementById('loginMsg').textContent = '';
+  startProgress();
+  google.script.run.withSuccessHandler(()=>{
+    MY.role='uploader'; MY.email=email;
+
+    // SIMPAN SESSION
+    LS.set('role','uploader');
+    LS.set('email', email);
+
+    document.getElementById('uploaderPanel').style.display='';
+    endProgress(); toast('Login berhasil'); renderAuthUI(); load();
+  }).withFailureHandler(err=>{
+    endProgress(); document.getElementById('loginMsg').textContent = err && err.message ? err.message : String(err);
+  }).loginUploader(email);
+}
+
+function logout(){
+  MY.role='manager'; MY.email='';
+  // HAPUS SESSION
+  LS.del('role'); LS.del('email');
+
+  document.getElementById('uploaderPanel').style.display='none';
+  toast('Logout'); renderAuthUI(); refresh();
+}
+
+function load(){
+  startProgress();
+  google.script.run.withSuccessHandler(b=>{
+    STATUSES = b && b.statuses ? b.statuses : ['Draft','Revisi','Review','Approved','Scheduled'];
+    const sf = document.getElementById('statusFilter');
+    sf.innerHTML = '<option value="">Semua Status</option>' + STATUSES.map(s=>`<option>${s}</option>`).join('');
+    refresh(); endProgress();
+  }).getBootstrap();
+}
+function refresh(){
+  startProgress();
+  google.script.run.withSuccessHandler(rows=>{
+    DATA = (rows || []).map(normalizeRow);
+    renderArchiveMonthOptions(); // rebuild month list if needed
+    renderTable(); if(document.getElementById('calendarPanel').style.display!=='none') renderCalendar();
+    endProgress();
+  }).listContents();
+}
+
+/* ================== CREATE FLOW ================== */
+async function buildPayload(){
+  const files = document.getElementById('assets').files;
+  const assets = [];
+  for(let i=0;i<files.length;i++){ const f=files[i]; const base64=await toBase64(f); assets.push({ base64: base64.split(',')[1], name:f.name, mime:f.type }); }
+  const schedVal = document.getElementById('scheduledAt').value;
+  const schedISO = schedVal ? toISOLocal(new Date(schedVal)) : '';
+  return {
+    title: document.getElementById('title').value,
+    platform: document.getElementById('platform').value,
+    caption: document.getElementById('caption').value,
+    scheduledAt: schedISO,
+    uploaderEmail: MY.email,
+    notes: document.getElementById('notes').value,
+    assets
+  };
+}
+async function submitContent(){
+  const payload = await buildPayload(); startProgress();
+  google.script.run.withSuccessHandler(()=>{ toast('Draft tersimpan');
+  resetUploaderForm();  refresh(); endProgress(); })
+    .withFailureHandler(err=>{ endProgress(); alert(err && err.message ? err.message : String(err)); })
+    .addContent(payload);
+}
+async function submitAndSendReview(){
+  const payload = await buildPayload(); startProgress();
+  google.script.run.withSuccessHandler(res=>{
+    google.script.run.withSuccessHandler(()=>{ toast('Dikirim untuk review');
+     resetUploaderForm(); refresh(); endProgress(); })
+      .withFailureHandler(err=>{ endProgress(); alert(err && err.message ? err.message : String(err)); })
+      .updateStatus(res.id,'Review',{});
+  }).withFailureHandler(err=>{ endProgress(); alert(err && err.message ? err.message : String(err)); }).addContent(payload);
+}
+
+/* ================== ARCHIVE TOGGLE + MONTH FILTER ================== */
+function toggleArchive(){
+  ARCHIVE_MODE = !ARCHIVE_MODE;
+  document.getElementById('activeControls').style.display = ARCHIVE_MODE ? 'none' : 'flex';
+  document.getElementById('archiveControls').style.display = ARCHIVE_MODE ? 'flex' : 'none';
+  renderTable();
+
+  // SIMPAN MODE ARSIP (1/0)
+  LS.set('archive', ARCHIVE_MODE ? 1 : 0);
+}
+
+function renderArchiveMonthOptions(){
+  // build unique months from Published items (use PublishedAt; fallback UpdatedAt)
+  const sel = document.getElementById('archiveMonth');
+  if (!sel) return;
+  const months = new Set();
+  (DATA||[]).forEach(r=>{
+    if (String(r.Status) === 'Published'){
+      const d = r.PublishedAt ? new Date(r.PublishedAt) :
+               r.ScheduledAt ? new Date(r.ScheduledAt) :
+               r.UpdatedAt ? new Date(r.UpdatedAt) : null;
+      if (d && !isNaN(d)) months.add(monthKeyFromDate(d));
+    }
+  });
+  const arr = Array.from(months).filter(Boolean).sort().reverse();
+  sel.innerHTML = '<option value="">Bulan</option>' + arr.map(m=>`<option value="${m}">${monthLabel(m)}</option>`).join('');
+}
+
+function getArchiveFilteredRows(){
+  const m = document.getElementById('archiveMonth')?.value || '';
+
+  let rows = (DATA || []).filter(r => r.Status === 'Published');
+
+  // filter bulan (jika dipilih)
+  if (m){
+    rows = rows.filter(r=>{
+      const d = r.PublishedAt ? new Date(r.PublishedAt) :
+               r.ScheduledAt ? new Date(r.ScheduledAt) :
+               r.UpdatedAt   ? new Date(r.UpdatedAt)   : null;
+      return d && monthKeyFromDate(d) === m;
+    });
+  }
+
+  // Urut terbaru berdasarkan PostID
+  rows.sort(sortByPostIdDesc);
+
+  return rows;
+}
+
+
+function getActiveFilteredRows(){
+  const filt = document.getElementById('statusFilter').value;
+
+  let rows = (DATA || [])
+    // aktif = BUKAN Published
+    .filter(r => r.Status !== 'Published')
+    // uploader hanya lihat miliknya, manager lihat semua
+    .filter(r => (MY.role === 'manager') ? true : (r.UploaderEmail === MY.email));
+
+  // SEMBUNYIKAN Draft untuk Reviewer/Manager
+  if (MY.role === 'manager'){
+    rows = rows.filter(r => r.Status !== 'Draft');
+  }
+
+  // filter dropdown status (opsional)
+  if (filt){
+    rows = rows.filter(r => r.Status === filt);
+  }
+
+  // Urut terbaru berdasarkan PostID
+  rows.sort(sortByPostIdDesc);
+
+  return rows;
+}
+
+
+/* ================== DOWNLOAD CSV (Archive only) ================== */
+function downloadArchiveCsv(){
+  const rows = getArchiveFilteredRows();
+  if (!rows.length){ alert('Tidak ada data untuk diunduh.'); return; }
+
+  const headers = ['PostID','Title','Platform','Status','PublishedAt','ScheduledAt','UploaderEmail','AssetURLs','Caption','Notes'];
+  const csvRows = [headers.join(',')];
+
+  rows.forEach(r=>{
+    const vals = [
+      r.PostID||'',
+      (r.Title||'').replace(/"/g,'""'),
+      r.Platform||'',
+      r.Status||'',
+      r.PublishedAt||'',
+      r.ScheduledAt||'',
+      r.UploaderEmail||'',
+      (r.AssetURLs||'').replace(/"/g,'""'),
+      (r.Caption||'').replace(/"/g,'""'),
+      (r.Notes||'').replace(/"/g,'""')
+    ].map(v => /[",\n]/.test(String(v)) ? `"${v}"` : v);
+    csvRows.push(vals.join(','));
+  });
+
+  const blob = new Blob([csvRows.join('\n')], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const m = document.getElementById('archiveMonth')?.value || '';
+  a.href = url;
+  a.download = `archive${m?('-'+m):''}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ================== TABLE RENDER ================== */
+function renderTable(){
+  const wrap = document.getElementById('tableWrap');
+  const rows = ARCHIVE_MODE ? getArchiveFilteredRows() : getActiveFilteredRows();
+
+  if(!rows.length){
+    wrap.innerHTML = `<div class='pill' style="margin:8px 0">
+      ${ARCHIVE_MODE ? 'Belum ada arsip untuk filter ini.' : 'Belum ada konten.'}
+    </div>`;
+    return;
+  }
+
+  const isManager = (MY.role === 'manager');
+
+  const head = ARCHIVE_MODE
+    ? (isManager
+        ? ['PostID','Title','Platform','Status','Published','Schedule','Assets']
+        : ['PostID','Title','Platform','Status','Published','Schedule','Assets','Uploader'])
+    : (isManager
+        ? ['PostID','Title','Platform','Status','Schedule','Assets','Aksi']
+        : ['PostID','Title','Platform','Status','Schedule','Assets','Uploader','Aksi']);
+
+  const body = rows.map(r=>{
+    // --- potong judul: uploader=7, reviewer/manager=10 ---
+    const maxLen = (MY.role === 'uploader') ? 7 : 10;
+
+    const fullTitle = String(r.Title || '');
+    const clipped   = fullTitle.slice(0, maxLen);
+    const dots      = fullTitle.length > maxLen ? '…' : '';
+    const shortTitleText = escapeHtml(clipped + dots);
+
+    // kalau uploader: jadikan link untuk buka detail; kalau manager: text biasa
+    const titleCell = (MY.role === 'uploader')
+      ? `<a href="#" onclick="openDetail('${r.PostID}');return false;" style="color:var(--brand);text-decoration:none;">${shortTitleText}</a>`
+      : shortTitleText;
+
+    const assets = splitAssets(r.AssetURLs).map(u=>`<a href="${u}" target="_blank" rel="noopener">file</a>`).join(', ');
+    const pillClass = r.Status==='Published' ? 'pill ok' : (r.Status==='Revisi' ? 'pill warn' : 'pill');
+    const isUploader = (MY.role === 'uploader');
+    const statusHtml = (isUploader && r.Status === 'Revisi')
+      ? `<span class="${pillClass}">${r.Status}</span>
+        <button type="button" class="btn btn-ghost btn-note" title="Lihat komentar revisi"
+          onclick="openRevNote('${r.PostID}')">💬</button>`
+      : `<span class="${pillClass}">${r.Status}</span>`;
+
+
+    let aksiHtml = '';
+    if (!ARCHIVE_MODE){
+      if(MY.role==='manager'){
+        aksiHtml = `
+          <div class="aksi">
+            <button type="button" class="btn btn-ghost" onclick="openPreview('${r.PostID}')">Preview</button>
+            <button class="btn btn-ok" onclick="openApprove('${r.PostID}')">Approve</button>
+            <button class="btn btn-danger" onclick="openRev('${r.PostID}')">Revisi</button>
+          </div>`;
+      } else {
+        if (r.Status==='Revisi'){
+          aksiHtml = `<div class="aksi"><button class="btn btn-primary" onclick="openReupload('${r.PostID}')">Upload Revisi</button></div>`;
+        } else {
+          if (r.Status==='Revisi'){
+            aksiHtml = `<div class="aksi"><button class="btn btn-primary" onclick="openReupload('${r.PostID}')">Upload Revisi</button></div>`;
+          } else {
+            aksiHtml = `
+              <div class="aksi">
+                <button class="btn btn-ghost" onclick="openStatusPicker('${r.PostID}','${r.Status}')">Ubah Status</button>
+              </div>`;
+          }
+        }
+
+      }
+    }
+
+    const cols = ARCHIVE_MODE
+  ? (isManager
+      ? [
+          r.PostID,
+          titleCell,,
+          r.Platform,
+          statusHtml,
+          wib(r.PublishedAt),
+          wib(r.ScheduledAt),
+          assets
+        ]
+      : [
+          r.PostID,
+          titleCell,,
+          r.Platform,
+          statusHtml,
+          wib(r.PublishedAt),
+          wib(r.ScheduledAt),
+          assets,
+          r.UploaderEmail || ''
+        ])
+  : (isManager
+      ? [
+          r.PostID,
+          titleCell,,
+          r.Platform,
+          statusHtml,
+          wib(r.ScheduledAt),
+          assets,
+          aksiHtml
+        ]
+      : [
+          r.PostID,
+          titleCell,,
+          r.Platform,
+          statusHtml,
+          wib(r.ScheduledAt),
+          assets,
+          r.UploaderEmail || '',
+          aksiHtml
+        ]);
+
+
+    return '<tr>'+cols.map((c,i)=>`<td data-label="${head[i]}">${c}</td>`).join('')+'</tr>';
+  }).join('');
+
+  wrap.innerHTML = `
+  <div class="tbl-outer">
+    <table>
+      <thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+      <tbody>${body}</tbody>
+    </table>
+  </div>`;
+}
+
+/* ===== Manager actions ===== */
+// Helper: pecah AssetURLs (satu URL per baris), bersihkan "undefined" dsb.
+function splitAssets(s){
+  return String(s || '')
+    .split(/\r?\n/)
+    .map(x => (x || '').trim())
+    .filter(x => x && x.toLowerCase() !== 'undefined');
+}
+
+// Helper: escape text untuk HTML
+function escapeHtml(s){
+  return String(s||'').replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"
+  }[c]));
+}
+// --- Sort helper: PostID terbaru dulu (POST-YYYY-#####) ---
+function sortByPostIdDesc(a, b){
+  // Karena format sudah fixed & padded, perbandingan string sudah valid
+  const sa = String(a.PostID || '');
+  const sb = String(b.PostID || '');
+  return sb.localeCompare(sa); // descending
+}
+
+// === PREVIEW ===
+function openPreview(id){
+  const r=(DATA||[]).find(x=>String(x.PostID)===String(id));
+  if(!r){ alert('Data tidak ditemukan.'); return; }
+
+  const assets = splitAssets(r.AssetURLs);
+  let body = `
+    <div><b>${escapeHtml(r.Title || '-')}</b> – <span class='pill'>${escapeHtml(r.Platform || '-')}</span></div>
+    <div class="previewCaption" style="margin-top:8px;">${escapeHtml(r.Caption || '')}</div>
+  `;
+
+  if (assets.length){
+    body += `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">` +
+      assets.map((u,i)=>`<a class="chip" href="${u}" target="_blank" rel="noopener">asset ${i+1}</a>`).join('') +
+    `</div>`;
+  } else {
+    body += `<div class="pill" style="margin-top:10px">Tidak ada file terlampir</div>`;
+  }
+
+  document.getElementById('previewBody').innerHTML = body;
+  document.getElementById('previewModal').style.display = 'flex';
+}
+
+
+function closePreview(){
+  const modal = document.getElementById('previewModal');
+  if (modal) modal.style.display = 'none';
+}
+
+
+
+function openRev(id){ REV_TARGET=id; document.getElementById('revModal').style.display='flex'; }
+function closeRev(){ REV_TARGET=null; document.getElementById('revModal').style.display='none'; }
+async function submitRev(){
+  const comment=document.getElementById('revComment').value;
+  const f=document.getElementById('revFile').files[0];
+  let file=null; if(f){ const b64=await toBase64(f); file={ base64:b64.split(',')[1], name:f.name, mime:f.type }; }
+  startProgress();
+  google.script.run.withSuccessHandler(()=>{ toast('Revisi terkirim'); closeRev(); refresh(); endProgress(); })
+    .withFailureHandler(err=>{ endProgress(); alert(err && err.message ? err.message : String(err)); })
+    .addRevisionAttachment(REV_TARGET, comment, file);
+}
+
+/* ================== UPLOAD REVISI (Uploader) ================== */
+let REUPLOAD_TARGET = null;
+function openReupload(id){
+  REUPLOAD_TARGET = id;
+
+  // Prefill caption sekarang ke textarea
+  const r = (DATA || []).find(x => String(x.PostID) === String(id));
+  const capEl = document.getElementById('reuploadCaption');
+  if (capEl) capEl.value = r ? (r.Caption || '') : '';
+
+  const fileEl = document.getElementById('reuploadFiles');
+  if (fileEl) fileEl.value = '';
+
+  document.getElementById('reuploadModal').style.display = 'flex';
+}
+function closeReupload(){
+  REUPLOAD_TARGET = null;
+  document.getElementById('reuploadModal').style.display = 'none';
+}
+async function submitReupload(){
+  const input = document.getElementById('reuploadFiles');
+  const newCaption = document.getElementById('reuploadCaption')?.value || '';
+
+  const files = [];
+  if (input && input.files && input.files.length){
+    for (const f of input.files){
+      const b64 = await toBase64(f);
+      files.push({ base64:b64.split(',')[1], name:f.name, mime:f.type });
+    }
+  }
+
+  startProgress();
+  google.script.run
+    .withSuccessHandler(()=>{
+      toast('Revisi dikirim');
+      closeReupload();
+      refresh();
+      endProgress();
+    })
+    .withFailureHandler(err=>{
+      endProgress();
+      alert(err && err.message ? err.message : String(err));
+    })
+    // opsi caption + moveStatusTo tetap bisa dipakai bersamaan
+    .reuploadAssets(REUPLOAD_TARGET, files, { caption: newCaption, moveStatusTo: 'Review' });
+}
+
+
+/* APPROVE + optional schedule */
+function openApprove(id){
+  APPROVE_TARGET=id;
+  document.getElementById('schedInput').value='';
+  document.getElementById('schedNote').value='';
+  document.getElementById('schedModal').style.display='flex';
+}
+function closeSched(){ APPROVE_TARGET=null; document.getElementById('schedModal').style.display='none'; }
+function confirmApprove(){
+  if(!APPROVE_TARGET) return;
+  const val=document.getElementById('schedInput').value;
+  const note=document.getElementById('schedNote').value;
+
+  const hasSchedule = !!val;
+  const options = { note };
+  if(hasSchedule){ options.scheduledAt = toISOLocal(new Date(val)); }
+
+  const targetStatus = hasSchedule ? 'Scheduled' : 'Approved';
+
+  startProgress();
+  google.script.run.withSuccessHandler(()=>{
+    toast(targetStatus==='Scheduled' ? 'Scheduled disimpan' : 'Approved');
+    closeSched(); refresh(); endProgress();
+  }).withFailureHandler(err=>{
+    endProgress(); alert(err && err.message ? err.message : String(err));
+  }).updateStatus(APPROVE_TARGET, targetStatus, options);
+}
+
+/* ===== Uploader actions (status picker) ===== */
+function openStatusPicker(postId,current){
+  UPDATING_FROM_STATUS_PICKER = postId;
+  const container = document.getElementById('statusOptions');
+
+  // daftar pilihan + unicode
+  const choices = [
+    {key:'Draft',      label:'Draft',      icon:'⚙️',  cls:'status-draft'},
+    {key:'Review',     label:'Review',     icon:'📄',  cls:'status-review'},
+    {key:'Revisi',     label:'Revisi',     icon:'🤦🏻‍♂️',  cls:'status-revisi'},
+    {key:'Scheduled',  label:'Scheduled',  icon:'⏰',  cls:'status-scheduled'},
+    {key:'Published',  label:'Published',  icon:'✅',  cls:'status-published'}
+  ];
+
+  // render
+  container.classList.add('status-options'); // grid layout
+  container.innerHTML = choices.map(c=>`
+    <button class="status-chip ${c.cls}" onclick="pickStatus('${c.key}')">
+      <span class="ico">${c.icon}</span>
+      <span>${c.label}</span>
+    </button>
+  `).join('');
+
+  document.getElementById('statusModal').style.display='flex';
+}
+
+
+
+function closeStatusPicker(){
+  UPDATING_FROM_STATUS_PICKER=null;
+  document.getElementById('statusModal').style.display='none';
+}
+
+// Helper untuk call backend
+function _updateStatusDirect(status){
+  startProgress();
+  google.script.run.withSuccessHandler(()=>{
+    toast('Status diperbarui');
+    closeStatusPicker();
+    refresh();
+    endProgress();
+  }).withFailureHandler(err=>{
+    endProgress();
+    alert(err && err.message ? err.message : String(err));
+  }).updateStatus(UPDATING_FROM_STATUS_PICKER, status, {});
+}
+// ==== Formatter WIB yang ringan (cache 1x) ====
+const _FMT_WIB = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
+  day: '2-digit', month: 'short', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', hour12: false
+});
+function wib(iso) {
+  if (!iso) return '';
+  const t = Date.parse(iso);
+  if (isNaN(t)) return '';
+  return _FMT_WIB.format(new Date(t)) + ' WIB';
+}
+// ==== key tanggal WIB: "YYYY-MM-DD" tanpa geser UTC ====
+const _WIB_DAY = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric', month: '2-digit', day: '2-digit'
+});
+function dayKeyWIB(d) {
+  if (!d) return '';
+  const x = (d instanceof Date) ? d : new Date(d);
+  if (isNaN(x)) return '';
+  return _WIB_DAY.format(x);   // ex: "2025-10-31"
+}
+
+
+function pickStatus(status){
+  // Normalisasi minimal di sisi front-end
+  const clean = String(status || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+  const map = {
+    draft: 'Draft',
+    design: 'Design',
+    review: 'Review',
+    revisi: 'Revisi',
+    scheduled: 'Scheduled',
+    schedule: 'Scheduled',
+    approved: 'Approved',
+    approve: 'Approved',
+    published: 'Published',
+    publish: 'Published'
+  };
+  const finalStatus = map[clean] || status;
+
+  if(finalStatus === 'Scheduled'){
+    // buka modal schedule (logika kamu sebelumnya)
+    document.getElementById('schedInput').value='';
+    document.getElementById('schedNote').value='';
+    document.getElementById('statusModal').style.display='none';
+    APPROVE_TARGET = UPDATING_FROM_STATUS_PICKER; // reuse
+    document.getElementById('schedModal').style.display='flex';
+    return;
+  }
+
+  if(finalStatus === 'Published'){
+    // konfirmasi dulu seperti sebelumnya
+    showConfirm('Yakin ingin menandai konten ini sebagai Published?', ()=>{
+      _updateStatusDirect('Published');
+    });
+    return;
+  }
+
+  _updateStatusDirect(finalStatus);
+}
+
+
+
+/* ================== CALENDAR ================== */
+let CAL = { y:(new Date()).getFullYear(), m:(new Date()).getMonth() };
+const TODAY_ISO = new Date().toISOString().slice(0,10);
+
+function prevMonth(){ CAL.m--; if(CAL.m<0){ CAL.m=11; CAL.y--; } renderCalendar(); }
+function nextMonth(){ CAL.m++; if(CAL.m>11){ CAL.m=0; CAL.y++; } renderCalendar(); }
+
+function renderCalendar(){
+  const title = new Date(CAL.y,CAL.m,1).toLocaleString(undefined,{month:'long', year:'numeric'});
+  document.getElementById('calTitle').textContent=title;
+
+  const cal = document.getElementById('calendar'); cal.innerHTML='';
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d=>{ const e=document.createElement('div'); e.className='dow'; e.textContent=d; cal.appendChild(e); });
+
+  const end = new Date(CAL.y, CAL.m+1, 0).getDate();
+  const firstDow = (new Date(CAL.y, CAL.m, 1)).getDay();
+
+  for(let i=0;i<firstDow;i++){ const z=document.createElement('div'); cal.appendChild(z); }
+
+  for(let d=1; d<=end; d++){
+    const isoDay = `${CAL.y}-${String(CAL.m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+
+    const cell=document.createElement('div'); cell.className='day';
+    if(isoDay===TODAY_ISO){ cell.classList.add('today'); }
+    const head=document.createElement('div'); head.className='dayHeader'; head.innerHTML=`<span>${d}</span>`;
+    cell.appendChild(head);
+
+    const todays = DATA.filter(r =>r.ScheduledAt && dayKeyWIB(r.ScheduledAt) === isoDay);
+
+    todays.forEach(r=>{
+      const chip=document.createElement('div'); chip.className='chip'; chip.draggable=true;
+      chip.textContent=`${r.Title} (${r.Platform})`; chip.dataset.postId=r.PostID;
+      chip.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain', r.PostID); });
+      cell.appendChild(chip);
+    });
+
+    cell.addEventListener('dragover',e=>e.preventDefault());
+    cell.addEventListener('drop',e=>{
+      e.preventDefault();
+      const pid = e.dataTransfer.getData('text/plain');
+      const newLocal = new Date(CAL.y, CAL.m, d, 9, 0, 0);
+      const isoLocal = toISOLocal(newLocal);
+      startProgress();
+      google.script.run.withSuccessHandler(()=>{ toast('Jadwal dipindah'); refresh(); endProgress(); })
+        .withFailureHandler(err=>{ endProgress(); alert(err && err.message ? err.message : String(err)); })
+        .updateDate(pid, isoLocal);
+    });
+
+    cal.appendChild(cell);
+  }
+}
+
+/* ================== INIT ================== */
+restoreSession();
+
+function renderAuthUI(){
+  const isUploader = MY.role==='uploader' && MY.email;
+  document.getElementById('btnLogin').style.display = isUploader? 'none':'inline-flex';
+  document.getElementById('btnLogout').style.display = isUploader? 'inline-flex':'none';
+  const email = document.getElementById('loginEmail'); 
+  email.value = isUploader? MY.email : ''; 
+  email.disabled=!!isUploader;
+
+  // tampilkan bar tabs sesuai role
+  positionTabs();
+}
+
+</script>
+</body>
+</html>
