@@ -1,0 +1,627 @@
+<style>
+    /* ==== Modern global scrollbar ==== */
+    :root{
+      --scroll-track: rgba(255,255,255,.06);
+      --scroll-thumb: rgba(90,163,255,.55);
+      --scroll-thumb-hover: rgba(90,163,255,.85);
+    }
+    :root[data-theme="light"]{
+      --scroll-track: rgba(15,23,42,.08);
+      --scroll-thumb: rgba(37,99,235,.45);
+      --scroll-thumb-hover: rgba(37,99,235,.70);
+    }
+    /* ====== SERAGAMKAN UKURAN TOOLBAR ARSIP ====== */
+    #archiveControls .pill.arch,
+    #archiveControls select,
+    #archiveControls .btn {
+      height: 42px;
+      min-width: 120px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 16px;
+      box-sizing: border-box;
+      white-space: nowrap;
+    }
+
+    /* biar semua tombol sejajar dan konsisten jaraknya */
+    #archiveControls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* perbaiki select agar panah sejajar vertikal */
+    #archiveControls select {
+      appearance: none;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--bd);
+      padding-right: 32px;
+      background-image: linear-gradient(45deg, transparent 50%, var(--text) 50%),
+        linear-gradient(135deg, var(--text) 50%, transparent 50%);
+      background-position: calc(100% - 16px) calc(50% - 3px),
+        calc(100% - 11px) calc(50% - 3px);
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+
+    /* hover efek halus */
+    #archiveControls .btn:hover,
+    #archiveControls .pill.arch:hover,
+    #archiveControls select:hover {
+      transform: translateY(-1px);
+      transition: all 0.15s ease;
+    }
+
+    /* khusus tombol kembali biar tetap terlihat sebagai tombol utama */
+    #archiveControls .btn-primary {
+      min-width: 100px;
+    }
+
+
+    /* Firefox */
+    html{
+      scrollbar-width: thin;
+      scrollbar-color: var(--scroll-thumb) transparent;  /* thumb | track */
+      scroll-behavior: smooth;                           /* halus saat anchor/JS scroll */
+      scrollbar-gutter: stable both-edges;               /* cegah layout loncat saat muncul scrollbar */
+    }
+
+    /* WebKit (Chrome, Edge, Opera, Safari) */
+    ::-webkit-scrollbar{
+      width: 10px;                /* tebal vertical */
+      height: 10px;               /* tebal horizontal (kalau ada) */
+    }
+    ::-webkit-scrollbar-track{
+      background: var(--scroll-track);
+      border-radius: 999px;
+      margin-block: 6px;          /* kasih jarak atas-bawah biar tidak nempel */
+    }
+    ::-webkit-scrollbar-thumb{
+      border-radius: 999px;
+      background:
+        linear-gradient(180deg, var(--brand, #5aa3ff), var(--brand-2, #ff9e48)) border-box;
+      box-shadow: 0 2px 6px rgba(0,0,0,.25);
+      min-height: 40px;           /* biar tidak terlalu pendek */
+      border: 3px solid transparent; /* bikin efek “pill” (lihat background-clip) */
+      background-clip: padding-box;
+      opacity: .9;
+    }
+    ::-webkit-scrollbar-thumb:hover{
+      background:
+        linear-gradient(180deg, var(--scroll-thumb-hover), var(--brand, #5aa3ff));
+    }
+
+    /* sudut elemen scrollable */
+    ::-webkit-scrollbar-corner{
+      background: transparent;
+    }
+
+    /* ==== Optional: untuk area scroll tertentu (table/calendar) kalau mau lebih tipis ==== */
+    #listCard .section,
+    .cal-card{
+      scrollbar-width: thin;
+      scrollbar-color: var(--scroll-thumb) transparent;
+    }
+    #listCard .section::-webkit-scrollbar,
+    .cal-card::-webkit-scrollbar{
+      width: 8px;
+      height: 8px;
+    }
+    /* Batasi textarea hanya bisa resize vertikal */
+    textarea {
+      resize: vertical;     /* hanya atas-bawah */
+      width: 100%;          /* lebar mengikuti container */
+      min-height: 110px;    /* bebas atur default tinggi */
+      overflow: auto;       /* munculkan scroll bila tinggi minimum tercapai */
+    }
+
+    /* Khusus textarea di dalam modal juga ikut aturan ini */
+    .modal textarea {
+      resize: vertical;
+    }
+
+
+
+    /* Biar teks panjang tidak melebar ke samping di modal preview */
+    .previewCaption{
+      white-space: pre-wrap;      /* hormati \n dari textarea */
+      overflow-wrap: anywhere;    /* boleh patah di mana saja */
+      word-break: break-word;     /* jaga-jaga untuk kata super panjang */
+      line-height: 1.5;
+    }
+
+    /* (opsional) amankan juga elemen lain dari teks panjang */
+    td, .chip, .pill {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    /* (opsional) batasi lebar modal biar nyaman */
+    .modal .box{
+      max-width: min(720px, 92vw);
+    }
+
+
+    /* ===== Hover Bounce Animation for Buttons ===== */
+    @keyframes bounceHover {
+      0%   { transform: translateY(0); }
+      40%  { transform: translateY(-4px); }
+      60%  { transform: translateY(2px); }
+      80%  { transform: translateY(-2px); }
+      100% { transform: translateY(0); }
+    }
+
+    /* aktifkan efek bounce di semua tombol utama */
+    .btn:hover {
+      animation: bounceHover 0.45s ease;
+      transform-origin: center;
+    }
+
+    /* ===== Status chips (unicode + hover anim) ===== */
+    .status-options{
+      display:flex;
+      flex-wrap:wrap;
+      justify-content:center;
+      gap:12px 22px;       /* baris & kolom lebih rapat */
+      margin-top:8px;
+    }
+
+    .status-chip{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:10px 16px; border-radius:999px;
+      font-weight:700; border:2px solid var(--bd);
+      background:transparent; color:var(--text); cursor:pointer;
+      box-shadow:var(--shadow-sm); transition:.18s ease;
+      user-select:none;
+    }
+
+    .status-chip .ico{
+      font-size:18px; line-height:1; display:inline-block;
+      transition:transform .22s ease;
+    }
+    .status-chip:hover{ transform:translateY(-2px); box-shadow:0 10px 22px rgba(0,0,0,.25); }
+    .status-chip:hover .ico{ animation:wiggle .6s ease both; }
+
+    /* warna per-status */
+    .status-draft{      border-color:#f6c52d; box-shadow:inset 0 0 0 1px rgba(246,197,45,.15); }
+    .status-review{     border-color:#4f8dff; box-shadow:inset 0 0 0 1px rgba(79,141,255,.15); }
+    .status-revisi{     border-color:#ef4444; box-shadow:inset 0 0 0 1px rgba(239,68,68,.15); }
+    .status-scheduled{  border-color:#ff9e48; box-shadow:inset 0 0 0 1px rgba(255,158,72,.15); }
+    .status-published{  border-color:#22c55e; box-shadow:inset 0 0 0 1px rgba(34,197,94,.15); }
+
+    /* light theme tweak (opsional) */
+    :root[data-theme="light"] .status-chip{ background:#fff; }
+
+    /* ikon “goyang dikit” */
+    @keyframes wiggle{
+      0%{transform:rotate(0deg)}
+      25%{transform:rotate(-12deg) scale(1.05)}
+      50%{transform:rotate(8deg)}
+      75%{transform:rotate(-6deg)}
+      100%{transform:rotate(0deg)}
+    }
+
+    .btn-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--brand);
+      color: #fff;
+      font-size: 16px;
+      border: none;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+    .btn-icon:hover {
+      background: var(--brand-2);
+      transform: rotate(90deg);
+    }
+    .btn-icon i {
+      pointer-events: none;
+    }
+
+    .btn-note {
+      padding:6px 8px;
+      border-radius:999px;
+      font-size:12px;
+      line-height:1;
+    }
+
+    /* table lebih rapi + tanpa horizontal scroll */
+    #tableWrap .tbl-outer{
+      border:1px solid var(--bd);
+      border-radius:14px;
+      overflow-x:hidden;   /* <— penting, hilangkan scroll horizontal */
+      overflow-y:auto;
+    }
+
+    #tableWrap table{ table-layout:fixed; width:100%; }
+    #tableWrap th, #tableWrap td{
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+
+    /* (opsional) pastikan kolom Title cukup lebar tapi masih nge-ellipsis */
+    #tableWrap th:nth-child(2), #tableWrap td:nth-child(2){
+      max-width: 220px;   /* bisa disesuaikan */
+    }
+
+    table { table-layout: fixed; width: 100%; }
+    th, td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    :root{
+      /* Dark default */
+      --bg:#0b1020; --panel:#11162a; --panel-2:#0f1430;
+      --muted:#9aa3b2; --text:#e7ecf5;
+      --brand:#5aa3ff; --brand-2:#ff9e48;
+      --bd:rgba(255,255,255,.12);
+      --shadow-sm:0 2px 10px rgba(0,0,0,.35);
+      --shadow:0 10px 30px rgba(0,0,0,.5);
+      --ok:#16a34a; --danger:#ef4444;
+      --orange:#ff9e48;
+    }
+    :root[data-theme="light"]{
+      --bg:#f6f8fb; --panel:#ffffff; --panel-2:#ffffff;
+      --muted:#6b7280; --text:#0f172a;
+      --brand:#2563eb; --brand-2:#ff7a1a;
+      --bd:#e5e7eb; --shadow-sm:0 2px 10px rgba(15,23,42,.06);
+      --shadow:0 10px 30px rgba(15,23,42,.08);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:Inter, ui-sans-serif, system-ui;color:var(--text);background:var(--bg)}
+    .bg-layer{position:fixed;inset:0;z-index:-1;pointer-events:none;
+      background:
+      radial-gradient(900px 380px at 20% -10%, rgba(90,163,255,.12), transparent 70%),
+      radial-gradient(900px 380px at 120% 10%, rgba(255,158,72,.10), transparent 70%),
+      var(--bg);
+    }
+    :root[data-theme="light"] .bg-layer{
+      background:
+      radial-gradient(700px 300px at 10% -10%, rgba(37,99,235,.08), transparent 70%),
+      radial-gradient(700px 300px at 110% 10%, rgba(255,122,26,.08), transparent 70%),
+      var(--bg);
+    }
+    .wrap{max-width:1160px;margin:0 auto;padding:26px}
+
+    /* Header */
+    .hero{display:flex;gap:16px;align-items:center;margin-bottom:18px}
+    .logo{width:48px;height:48px;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.85);box-shadow:0 0 10px rgba(37,99,235,.25)}
+    .logo img{width:100%;height:100%;object-fit:contain;padding:6px;border-radius:12px;background:rgba(255,255,255,.6)}
+    .title h1{margin:0;font-size:26px}
+    .title p{margin:6px 0 0;color:var(--muted);font-size:13px}
+
+    /* Theme toggle */
+    .theme-toggle{position:fixed;right:16px;top:16px;z-index:90;border:1px solid var(--bd);
+      background:var(--panel);color:var(--text);border-radius:999px;padding:8px 12px;font-weight:700;
+      box-shadow:var(--shadow);cursor:pointer}
+
+    /* Cards */
+    .card {
+      background: var(--panel-2);
+      border: 2px solid rgba(255,158,72,0.6); /* oranye lebih tegas */
+      border-radius: 20px;                    /* sedikit lebih melengkung */
+      padding: 22px;                          /* ruang dalam biar proporsional */
+      box-shadow: 0 0 16px rgba(255,158,72,0.15); /* efek glow lembut */
+    }
+
+    #authCard,#listCard{border-color:rgba(255,158,72,.55)}
+    .section{margin:14px 0}
+
+    /* Inputs */
+    input,select,textarea{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--bd);
+      background:rgba(255,255,255,.04);color:var(--text);outline:none;transition:.18s ease}
+    :root[data-theme="light"] input,:root[data-theme="light"] select,:root[data-theme="light"] textarea{background:#fff}
+    input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(90,163,255,.15);border-color:var(--brand)}
+
+    /* Buttons */
+    .btn{appearance:none;border:none;padding:10px 14px;border-radius:12px;font-weight:600;cursor:pointer;
+      display:inline-flex;align-items:center;gap:8px}
+    .btn-ghost{background:var(--panel);border:1px solid var(--bd);color:var(--text);box-shadow:var(--shadow-sm)}
+    .btn-ok{background:linear-gradient(135deg,#10b981,#059669);color:#fff}
+    .btn-danger{background:linear-gradient(135deg,#f87171,#ef4444);color:#fff}
+    .btn-primary{background:linear-gradient(135deg,#4f8dff,#2563eb);color:#fff}
+    .btn-mini{padding:8px 10px;border-radius:10px;font-size:12px}
+
+    /* Tabs */
+    .tabs{display:flex;gap:10px;margin:16px 0}
+    .tab{padding:10px 16px;border:1px solid var(--bd);border-radius:999px;color:var(--muted);cursor:pointer;background:var(--panel);box-shadow:var(--shadow-sm);white-space:nowrap}
+    .tab.active{color:#fff;background:linear-gradient(135deg,var(--brand),#3b82f6);border-color:transparent}
+
+    /* Table */
+    table{width:100%;border-collapse:separate;border-spacing:0}
+    th,td{padding:12px;border-bottom:1px solid var(--bd);font-size:13px;background:var(--panel-2)}
+    th{color:#cbd5e1;text-align:left;font-weight:700}
+    :root[data-theme="light"] th{color:#334155}
+    tr:hover td{background:rgba(255,255,255,.03)}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--bd);background:var(--panel);font-size:12px}
+    .pill.ok{border-color:rgba(22,163,74,.25);background:rgba(16,185,129,.14)}
+    .pill.warn{border-color:rgba(239,68,68,.25);background:rgba(248,113,113,.16)}
+    .pill.arch{border-color:rgba(37,99,235,.25);background:rgba(59,130,246,.14)}
+
+    .aksi{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+
+    /* Calendar */
+    .cal-card{background:var(--panel-2);border:1px solid var(--bd);border-radius:18px;padding:16px}
+    .cal-header{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:8px;position:relative}
+    .cal-nav{position:absolute;left:0;right:0;display:flex;justify-content:space-between;pointer-events:none}
+    .cal-btn{pointer-events:auto}
+    .cal-title{margin:0;color:var(--muted);font-size:18px}
+    .calendar{display:grid;grid-template-columns:repeat(7, minmax(120px,1fr));gap:10px;max-width:100%;margin:10px auto}
+    .dow{color:var(--muted);font-weight:700;text-align:center}
+    .day{
+      border:1px solid var(--bd);border-radius:16px;min-height:120px;padding:10px;background:var(--panel);
+      box-shadow:var(--shadow-sm);transition:transform .12s ease, border-color .2s ease, box-shadow .2s ease;
+      position:relative;overflow:hidden
+    }
+    .day:hover{transform:translateY(-2px);border-color:rgba(90,163,255,.45);box-shadow:0 8px 22px rgba(0,0,0,.25)}
+    .dayHeader{display:flex;justify-content:space-between;color:#9aa3b2;font-size:12px;margin-bottom:6px}
+    .chip{
+    display:inline-flex;align-items:center;gap:8px;margin:6px 4px 0 0;
+    padding:6px 10px;border-radius:12px;border:1px solid var(--bd);
+    background:linear-gradient(135deg, rgba(37,99,235,.08), rgba(255,122,26,.12));
+    font-size:12px;
+    cursor:grab;
+
+    /* tambahkan ini: */
+    color:var(--text);
+    text-decoration:none;
+    }
+     .chip:hover{ opacity:.9 }
+
+
+    /* Modal */
+      .modal{
+      position:fixed;inset:0;
+      background:rgba(2,8,23,.45);
+      display:none;align-items:center;justify-content:center;
+      backdrop-filter:blur(3px);
+      z-index:2000; /* biar tampil di atas semua */
+    }
+
+    .modal .box{width:min(560px,92vw);background:var(--panel-2);border:1px solid var(--bd);border-radius:18px;padding:18px;box-shadow:var(--shadow);color:var(--text);animation:pop .16s ease}
+    @keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+    .progress{position:fixed;inset:0 auto auto 0;height:3px;background:linear-gradient(90deg,var(--brand),var(--brand-2));box-shadow:0 0 12px rgba(37,99,235,.35);width:0%;z-index:120;transition:width .25s ease}
+    .toast{position:fixed;right:16px;bottom:16px;background:var(--panel-2);color:var(--text);padding:12px 14px;border-radius:12px;font-weight:700;box-shadow:var(--shadow);display:none;z-index:140;border:1px solid var(--bd)}
+
+    /* Responsive table -> cards */
+    @media (max-width:680px){
+      table thead{display:none}
+      table, tbody, tr, td{display:block;width:100%}
+      table tr{border:1px solid var(--bd);border-radius:12px;box-shadow:var(--shadow-sm);margin-bottom:12px;background:var(--panel-2)}
+      table td{border:none;border-bottom:1px solid var(--bd);padding:10px 12px}
+      table td:last-child{border-bottom:none}
+      table td::before{content:attr(data-label);font-weight:700;color:#cbd5e1;display:block;margin-bottom:4px}
+      .aksi{justify-content:flex-start}
+      .calendar{grid-template-columns:repeat(7, minmax(90px,1fr))}
+      .day{min-height:96px}
+    }
+    /* Status picker style */
+    .status-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 13px;
+      border: 1.5px solid transparent;
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .status-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(0,0,0,0.25);
+    }
+
+    /* Warna tombol sesuai status */
+    .status-draft {
+      border-color: #facc15;
+      background: rgba(250,204,21,0.12);
+      color: #facc15;
+    }
+    .status-review {
+      border-color: #60a5fa;
+      background: rgba(96,165,250,0.12);
+      color: #60a5fa;
+    }
+    .status-revisi {
+      border-color: #ef4444;
+      background: rgba(239,68,68,0.12);
+      color: #ef4444;
+    }
+    .status-scheduled {
+      border-color: #fb923c;
+      background: rgba(251,146,60,0.12);
+      color: #fb923c;
+    }
+    .status-published {
+      border-color: #22c55e;
+      background: rgba(34,197,94,0.12);
+      color: #22c55e;
+    }
+    /* === STATUS PICKER GRID === */
+  .status-grid {
+    display: grid;
+    grid-template-areas:
+      "draft review revisi"
+      "scheduled published published";
+    justify-content: center;
+    align-items: center;
+    gap: 14px 22px; /* vertikal 14px, horizontal 22px */
+    margin-bottom: 28px;
+  }
+
+  /* Penempatan tiap tombol */
+  .status-btn:nth-child(1) { grid-area: draft; }
+  .status-btn:nth-child(2) { grid-area: review; }
+  .status-btn:nth-child(3) { grid-area: revisi; }
+  .status-btn:nth-child(4) { grid-area: scheduled; }
+  .status-btn:nth-child(5) { grid-area: published; }
+
+  /* Tombol close di bawah tengah */
+  .close-btn {
+    background: #ef4444 !important;
+    color: #fff !important;
+    border: none !important;
+    border-radius: 999px;
+    padding: 10px 22px;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    transition: all 0.2s ease;
+  }
+  .close-btn:hover {
+    background: #dc2626 !important;
+    transform: translateY(-1px);
+  }
+  
+/* === Penyesuaian posisi judul & tombol Tutup di modal status === */
+
+  /* Naikkan posisi tulisan "Pilih Status" */
+  #statusModal h3 {
+    margin-top: -70px !important;  /* semakin negatif, makin naik */
+    margin-bottom: 24px !important;
+  }
+
+  /* Turunkan posisi tombol Tutup */
+  #statusModal .close-btn {
+    margin-top: 24px !important;  /* tambah angka untuk lebih ke bawah */
+  }
+  /* === Lebarkan modal "Pilih Status" === */
+#statusModal .box {
+  min-width: 480px;        /* ubah ke 520px kalau mau lebih besar */
+  padding: 100px 5px;      /* ruang dalam: atas-bawah 32px, kanan-kiri 40px */
+  border-radius: 20px;     /* biar sudutnya tetap lembut */
+}
+
+@media (max-width: 600px) {
+  #statusModal .box {
+    min-width: 90%;        /* responsif di HP */
+    padding: 24px 20px;
+  }
+}
+/* === Spacing antar card (Uploader, Tambah Konten, dst) === */
+#authCard {
+  margin-bottom: 24px;   /* tambahkan jarak di bawah card Uploader */
+}
+
+#uploaderPanel {
+  margin-top: 24px;      /* jarak atas kecil biar rapi */
+  margin-bottom: 24px;   /* jarak bawah juga biar ke Daftar Konten agak lega */
+}
+/* === Spacing antara tabs (Table/Calendar) dan Daftar Konten === */
+.tabs {
+  margin-bottom: 24px;   /* tambahkan jarak di bawah tombol Table View / Calendar View */
+}
+
+#listCard {
+  margin-top: 24px;      /* opsional: jarak tambahan kecil di atas daftar konten */
+}
+/* === Styling Kalender biar selaras dengan card lain === */
+#calendarPanel {
+  margin-top: 20px;                       /* jarak antara tabs dan kalender */
+  background: var(--panel-2);
+  border: 2px solid rgba(255,158,72,0.6); /* border oranye lembut */
+  border-radius: 20px;
+  padding: 22px;
+  box-shadow: 0 0 16px rgba(255,158,72,0.12); /* efek glow halus */
+}
+
+/* Biar grid kalender nggak terlalu mepet ke tepi */
+#calendar {
+  margin-top: 16px;
+  margin-bottom: 10px;
+  gap: 12px; /* kasih ruang antar hari */
+}
+
+/* Responsif di layar kecil */
+@media (max-width: 768px) {
+  #calendarPanel {
+    margin-top: 16px;
+    padding: 16px;
+    border-radius: 16px;
+  }
+}
+/* ====== TABLE: rapi, pas kolom, tanpa scroll ====== */
+#tableWrap {
+  overflow-x: hidden;      /* pastikan ga bikin scroll */
+}
+
+#tableWrap table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;      /* biar lebar kolom fleksibel, bukan fixed */
+}
+
+/* Header & cell uniform */
+#tableWrap th, #tableWrap td {
+  padding: 12px 14px;
+  font-size: 13px;
+  text-align: left;
+  vertical-align: middle;
+  background: var(--panel-2);
+  white-space: nowrap;          /* cegah melebar gara2 teks panjang */
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#tableWrap th {
+  color: var(--muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--bd);
+}
+
+/* Light mode tetap bersih */
+:root[data-theme="light"] #tableWrap th,
+:root[data-theme="light"] #tableWrap td {
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+  color: #0f172a;
+}
+
+/* Lebar kolom — total 100% (NO scroll) */
+#tableWrap th:nth-child(1), #tableWrap td:nth-child(1){ width: 16%; } /* PostID */
+#tableWrap th:nth-child(2), #tableWrap td:nth-child(2){ width: 22%; white-space: normal; } /* Title boleh wrap */
+#tableWrap th:nth-child(3), #tableWrap td:nth-child(3){ width: 12%; } /* Platform */
+#tableWrap th:nth-child(4), #tableWrap td:nth-child(4){ width: 12%; text-align:center; } /* Status */
+#tableWrap th:nth-child(5), #tableWrap td:nth-child(5){ width: 15%; } /* Schedule */
+#tableWrap th:nth-child(6), #tableWrap td:nth-child(6){ width: 9%;  } /* Assets */
+#tableWrap th:nth-child(7), #tableWrap td:nth-child(7){ width: 14%; text-align:center; } /* Aksi */
+
+/* Tombol di kolom aksi tetap rapi di tengah & tidak melebar */
+.aksi{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  flex-wrap:nowrap;
+}
+
+/* Link file terlihat konsisten */
+#tableWrap td:nth-child(6) a{
+  color: var(--brand);
+  text-decoration: none;
+  font-weight: 500;
+}
+#tableWrap td:nth-child(6) a:hover{ text-decoration: underline; }
+
+
+
+</style>

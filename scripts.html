@@ -1,0 +1,920 @@
+<script>
+/* ================== STATE ================== */
+let MY = { role: 'manager', email: '' };
+let STATUSES = [];
+let DATA = [];
+let REV_TARGET = null;
+let APPROVE_TARGET = null;
+let UPDATING_FROM_STATUS_PICKER = null;
+
+/* ====== SESSION STORAGE (persist across refresh) ====== */
+const LS = {
+  get: (k) => { try { return JSON.parse(localStorage.getItem('sm_'+k)); } catch(_) { return null; } },
+  set: (k, v) => localStorage.setItem('sm_'+k, JSON.stringify(v)),
+  del: (k) => localStorage.removeItem('sm_'+k)
+};
+
+/* Pulihkan session saat halaman dibuka */
+function restoreSession(){
+  // role & email
+  const role  = LS.get('role');
+  const email = LS.get('email');
+
+  if (role === 'uploader' && email){
+    MY.role = 'uploader';
+    MY.email = email;
+    const up = document.getElementById('uploaderPanel');
+    if (up) up.style.display = '';
+  } else {
+    MY.role = 'manager';
+    MY.email = '';
+    const up = document.getElementById('uploaderPanel');
+    if (up) up.style.display = 'none';
+  }
+
+  // posisi tab & arsip (opsional)
+  const savedTab = LS.get('tab') || 'table';
+  const savedArchive = LS.get('archive') === 1;
+  ARCHIVE_MODE = savedArchive;
+
+  // sinkronkan UI tab
+  setTabActive(savedTab);
+  switchTab(savedTab);
+
+  // render tombol login/logout & posisi tabs uploader/manager
+  renderAuthUI();
+
+  // load data
+  load();
+}
+
+function openRevNote(postId){
+  const r = (DATA || []).find(x => String(x.PostID) === String(postId));
+  if(!r){ alert('Data tidak ditemukan'); return; }
+
+  // Ambil komentar (Notes) & lampiran (LampiranKomentarURLs)
+  const comment = String(r.Notes || '').trim();
+  const attachments = splitAssets(r.LampiranKomentarURLs);
+
+  let html = '';
+  html += `<div style="white-space:pre-wrap;color:var(--text)">${escapeHtml(comment || '— Tidak ada komentar —')}</div>`;
+  if (attachments.length){
+    html += `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">` +
+      attachments.map((u,i)=>`<a class="chip" href="${u}" target="_blank" rel="noopener">lampiran ${i+1}</a>`).join('') +
+      `</div>`;
+  }
+
+  document.getElementById('revNoteBody').innerHTML = html;
+  document.getElementById('revNoteModal').style.display = 'flex';
+}
+function closeRevNote(){
+  document.getElementById('revNoteModal').style.display = 'none';
+}
+
+
+/* Archive toggle */
+let ARCHIVE_MODE = false; // false = Active View, true = Archive View
+
+/* ================== THEME ================== */
+function applyTheme(theme){
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('theme', theme);
+  const tBtn = document.getElementById('themeToggle');
+  if (tBtn){ tBtn.textContent = theme==='light' ? '🌙 Dark' : '☀️ Light'; }
+}
+(function initTheme(){
+  const saved = localStorage.getItem('theme');
+  applyTheme(saved || 'dark');
+})();
+document.getElementById('themeToggle').addEventListener('click', ()=>{
+  applyTheme((document.documentElement.getAttribute('data-theme')==='light') ? 'dark' : 'light');
+});
+
+// ==== Modal Detail (Uploader) ====
+function openDetail(postId){
+  const r = (DATA || []).find(x => String(x.PostID) === String(postId));
+  if(!r){ alert('Data tidak ditemukan'); return; }
+
+  const title   = r.Title || '(tanpa judul)';
+  const caption = r.Caption || '(tanpa caption)';
+
+  const html = `
+    <div style="font-weight:700">${escapeHtml(title)}</div>
+    <div style="margin-top:8px">${escapeHtml(caption)}</div>
+  `;
+  document.getElementById('detailBody').innerHTML = html;
+  document.getElementById('detailModal').style.display = 'flex';
+}
+
+function closeDetail(){
+  document.getElementById('detailModal').style.display = 'none';
+}
+
+
+/* ================== HELPERS ================== */
+function startProgress(){ const p=document.getElementById('progress'); if(!p) return; p.style.width='0%'; requestAnimationFrame(()=>{p.style.width='72%'}); }
+function endProgress(){ const p=document.getElementById('progress'); if(!p) return; p.style.width='100%'; setTimeout(()=>{p.style.width='0%';}, 360); }
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg||'Berhasil'; t.style.display='block'; setTimeout(()=>t.style.display='none',1900); }
+function toBase64(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file); }); }
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[c])); }
+function resetUploaderForm(){
+  const el = (id)=>document.getElementById(id);
+
+  // input/textarea
+  if (el('title'))       el('title').value = '';
+  if (el('caption'))     el('caption').value = '';
+  if (el('notes'))       el('notes').value = '';
+  if (el('scheduledAt')) el('scheduledAt').value = '';
+
+  // select platform -> balik ke opsi pertama
+  if (el('platform')) el('platform').selectedIndex = 0;
+
+  // file input
+  const f = el('assets');
+  if (f){
+    try { f.value = ''; } catch(_) {}
+    // cara yang lebih "bersih" di sebagian browser:
+    try {
+      const dt = new DataTransfer();
+      f.files = dt.files;
+    } catch(_){}
+  }
+
+  // fokus kembali ke judul biar siap input lagi
+  el('title')?.focus();
+}
+
+
+// --- Sinkronkan 'active' di kedua bar tabs (atas & atas-daftar) ---
+function setTabActive(tab){
+  const onTable = (tab === 'table');
+  const onCal   = (tab === 'calendar');
+  document.getElementById('tabTable')?.classList.toggle('active', onTable);
+  document.getElementById('tabCal')?.classList.toggle('active', onCal);
+  document.getElementById('tabTable2')?.classList.toggle('active', onTable);
+  document.getElementById('tabCal2')?.classList.toggle('active', onCal);
+}
+
+// --- Tampilkan bar tabs sesuai role (Manager=atas; Uploader=atas daftar) ---
+function positionTabs(){
+  const isUploader = (MY.role === 'uploader' && !!MY.email);
+  const topBar = document.getElementById('tabsTop');
+  const upBar  = document.getElementById('tabsUploader');
+  if (topBar) topBar.style.display = isUploader ? 'none' : 'flex';
+  if (upBar)  upBar.style.display  = isUploader ? 'flex' : 'none';
+}
+
+/* LOCAL → ISO with timezone (hindari geser H+/-) */
+function toISOLocal(date){
+  const pad=n=>String(n).padStart(2,'0');
+  const off=-date.getTimezoneOffset();  // minutes
+  const sign = off>=0 ? '+' : '-';
+  const hh = pad(Math.floor(Math.abs(off)/60));
+  const mm = pad(Math.abs(off)%60);
+  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${sign}${hh}:${mm}`;
+}
+
+/* Date helpers for archive */
+function monthKeyFromDate(d){
+  if (!(d instanceof Date) || isNaN(d)) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  return `${y}-${m}`;
+}
+function monthLabel(ym){
+  if (!ym) return 'Semua Bulan';
+  const [y,m]=ym.split('-').map(x=>parseInt(x,10));
+  const dt = new Date(y, (m||1)-1, 1);
+  return dt.toLocaleString(undefined,{month:'long', year:'numeric'});
+}
+/* ===== Custom Confirm Helpers ===== */
+let _CONFIRM_CB = null;
+function showConfirm(message, onYes){
+  document.getElementById('confirmMsg').textContent = message || 'Yakin?';
+  _CONFIRM_CB = typeof onYes === 'function' ? onYes : null;
+  document.getElementById('confirmModal').style.display = 'flex';
+}
+function hideConfirm(){
+  _CONFIRM_CB = null;
+  document.getElementById('confirmModal').style.display = 'none';
+}
+function confirmYes(){
+  const cb = _CONFIRM_CB;
+  hideConfirm();
+  if (cb) cb();
+}
+// --- ambil nilai pertama yang ada dari beberapa kemungkinan key
+function pick(r, keys){
+  for (const k of keys){
+    if (r && r[k] != null && String(r[k]).trim() !== '') return r[k];
+  }
+  return '';
+}
+
+// --- ubah 1 row jadi schema baku agar renderTable/openPreview konsisten
+function normalizeRow(r){
+  return {
+    PostID:            pick(r, ['PostID','Post Id','ID','Id','postId']),
+    Title:             pick(r, ['Title','Judul','title']),
+    Platform:          pick(r, ['Platform','Platfrom','Platfom','platform']),
+    Caption:           pick(r, ['Caption','Deskripsi','caption']),
+    AssetURLs:         pick(r, ['AssetURLs','Asset URLs','Asset URL','Assets','Files','FileURLs']),
+    Status:            pick(r, ['Status','status']),
+    ScheduledAt:       pick(r, ['ScheduledAt','Schedule','Jadwal','scheduledAt']),
+    PublishedAt:       pick(r, ['PublishedAt','publishedAt']),
+    UploaderEmail:     pick(r, ['UploaderEmail','Email','email']),
+    Notes:             pick(r, ['Notes','Catatan']),
+    UpdatedAt:         pick(r, ['UpdatedAt','UpdateAt','updatedAt']),
+    CreatedAt:         pick(r, ['CreatedAt','createdAt']),
+    CalendarEventId:   pick(r, ['CalendarEventId','Calendar Id','CalendarID']),
+    LampiranKomentarURLs: pick(r, ['LampiranKomentarURLs','Lampiran','LampiranURLs'])
+  };
+}
+
+// --- pecah string asset jadi array link, tahan CRLF, koma, semicolon
+function splitAssets(str){
+  return String(str||'')
+    .split(/\r?\n|,|;/)
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+/* ================== TABS ================== */
+let CAL_HAS_RENDERED = false;
+function switchTab(tab){
+  const listCard = document.getElementById('listCard');
+  const calPanel = document.getElementById('calendarPanel');
+
+  setTabActive(tab);
+
+  if(tab==='table'){
+    listCard.style.display='block';
+    calPanel.style.display='none';
+  } else {
+    listCard.style.display='none';
+    calPanel.style.display='block';
+    if(!CAL_HAS_RENDERED){ renderCalendar(); CAL_HAS_RENDERED=true; } else { renderCalendar(); }
+  }
+
+  // SIMPAN TAB
+  LS.set('tab', tab);
+}
+
+
+/* ================== AUTH & LOAD ================== */
+function enterManager(){
+  MY.role = 'manager';
+  document.getElementById('uploaderPanel').style.display='none';
+  load();
+}
+function login(){
+  const email = document.getElementById('loginEmail').value.trim();
+  document.getElementById('loginMsg').textContent = '';
+  startProgress();
+  google.script.run.withSuccessHandler(()=>{
+    MY.role='uploader'; MY.email=email;
+
+    // SIMPAN SESSION
+    LS.set('role','uploader');
+    LS.set('email', email);
+
+    document.getElementById('uploaderPanel').style.display='';
+    endProgress(); toast('Login berhasil'); renderAuthUI(); load();
+  }).withFailureHandler(err=>{
+    endProgress(); document.getElementById('loginMsg').textContent = err && err.message ? err.message : String(err);
+  }).loginUploader(email);
+}
+
+function logout(){
+  MY.role='manager'; MY.email='';
+  // HAPUS SESSION
+  LS.del('role'); LS.del('email');
+
+  document.getElementById('uploaderPanel').style.display='none';
+  toast('Logout'); renderAuthUI(); refresh();
+}
+
+function load(){
+  startProgress();
+  google.script.run.withSuccessHandler(b=>{
+    STATUSES = b && b.statuses ? b.statuses : ['Draft','Revisi','Review','Approved','Scheduled'];
+    const sf = document.getElementById('statusFilter');
+    sf.innerHTML = '<option value="">Semua Status</option>' + STATUSES.map(s=>`<option>${s}</option>`).join('');
+    refresh(); endProgress();
+  }).getBootstrap();
+}
+function refresh(){
+  startProgress();
+  google.script.run.withSuccessHandler(rows=>{
+    DATA = (rows || []).map(normalizeRow);
+    renderArchiveMonthOptions(); // rebuild month list if needed
+    renderTable(); if(document.getElementById('calendarPanel').style.display!=='none') renderCalendar();
+    endProgress();
+  }).listContents();
+}
+
+/* ================== CREATE FLOW ================== */
+async function buildPayload(){
+  const files = document.getElementById('assets').files;
+  const assets = [];
+  for(let i=0;i<files.length;i++){
+    const f = files[i];
+    const base64 = await toBase64(f);
+    assets.push({ base64: base64.split(',')[1], name: f.name, mime: f.type });
+  }
+
+  const schedVal = document.getElementById('scheduledAt').value;
+  const schedISO = schedVal ? toISOLocal(new Date(schedVal)) : '';
+
+  // notes mungkin tidak ada (kolom sudah dihapus)
+  const notesEl = document.getElementById('notes');
+  const notes = notesEl ? notesEl.value : '';
+
+  return {
+    title: document.getElementById('title').value,
+    platform: document.getElementById('platform').value,
+    caption: document.getElementById('caption').value,
+    scheduledAt: schedISO,
+    uploaderEmail: MY.email,
+    notes,                // aman walau kosong
+    assets
+  };
+}
+
+async function submitContent(){
+  const payload = await buildPayload(); startProgress();
+  google.script.run.withSuccessHandler(()=>{ toast('Draft tersimpan');
+  resetUploaderForm();  refresh(); endProgress(); })
+    .withFailureHandler(err=>{ endProgress(); alert(err && err.message ? err.message : String(err)); })
+    .addContent(payload);
+}
+async function submitAndSendReview(){
+  const payload = await buildPayload(); startProgress();
+  google.script.run.withSuccessHandler(res=>{
+    google.script.run.withSuccessHandler(()=>{ toast('Dikirim untuk review');
+     resetUploaderForm(); refresh(); endProgress(); })
+      .withFailureHandler(err=>{ endProgress(); alert(err && err.message ? err.message : String(err)); })
+      .updateStatus(res.id,'Review',{});
+  }).withFailureHandler(err=>{ endProgress(); alert(err && err.message ? err.message : String(err)); }).addContent(payload);
+}
+
+/* ================== ARCHIVE TOGGLE + MONTH FILTER ================== */
+function toggleArchive(){
+  ARCHIVE_MODE = !ARCHIVE_MODE;
+  document.getElementById('activeControls').style.display = ARCHIVE_MODE ? 'none' : 'flex';
+  document.getElementById('archiveControls').style.display = ARCHIVE_MODE ? 'flex' : 'none';
+  renderTable();
+
+  // SIMPAN MODE ARSIP (1/0)
+  LS.set('archive', ARCHIVE_MODE ? 1 : 0);
+}
+
+function renderArchiveMonthOptions(){
+  // build unique months from Published items (use PublishedAt; fallback UpdatedAt)
+  const sel = document.getElementById('archiveMonth');
+  if (!sel) return;
+  const months = new Set();
+  (DATA||[]).forEach(r=>{
+    if (String(r.Status) === 'Published'){
+      const d = r.PublishedAt ? new Date(r.PublishedAt) :
+               r.ScheduledAt ? new Date(r.ScheduledAt) :
+               r.UpdatedAt ? new Date(r.UpdatedAt) : null;
+      if (d && !isNaN(d)) months.add(monthKeyFromDate(d));
+    }
+  });
+  const arr = Array.from(months).filter(Boolean).sort().reverse();
+  sel.innerHTML = '<option value="">Bulan</option>' + arr.map(m=>`<option value="${m}">${monthLabel(m)}</option>`).join('');
+}
+
+function getArchiveFilteredRows(){
+  const m = document.getElementById('archiveMonth')?.value || '';
+
+  let rows = (DATA || []).filter(r => r.Status === 'Published');
+
+  // filter bulan (jika dipilih)
+  if (m){
+    rows = rows.filter(r=>{
+      const d = r.PublishedAt ? new Date(r.PublishedAt) :
+               r.ScheduledAt ? new Date(r.ScheduledAt) :
+               r.UpdatedAt   ? new Date(r.UpdatedAt)   : null;
+      return d && monthKeyFromDate(d) === m;
+    });
+  }
+
+  // Urut terbaru berdasarkan PostID
+  rows.sort(sortByPostIdDesc);
+
+  return rows;
+}
+
+
+function getActiveFilteredRows(){
+  const filt = document.getElementById('statusFilter').value;
+
+  let rows = (DATA || [])
+    // aktif = BUKAN Published
+    .filter(r => r.Status !== 'Published')
+    // uploader hanya lihat miliknya, manager lihat semua
+    .filter(r => (MY.role === 'manager') ? true : (r.UploaderEmail === MY.email));
+
+  // SEMBUNYIKAN Draft untuk Reviewer/Manager
+  if (MY.role === 'manager'){
+    rows = rows.filter(r => r.Status !== 'Draft');
+  }
+
+  // filter dropdown status (opsional)
+  if (filt){
+    rows = rows.filter(r => r.Status === filt);
+  }
+
+  // Urut terbaru berdasarkan PostID
+  rows.sort(sortByPostIdDesc);
+
+  return rows;
+}
+
+
+/* ================== DOWNLOAD CSV (Archive only) ================== */
+function downloadArchiveCsv(){
+  const rows = getArchiveFilteredRows();
+  if (!rows.length){ alert('Tidak ada data untuk diunduh.'); return; }
+
+  const headers = ['PostID','Title','Platform','Status','PublishedAt','ScheduledAt','UploaderEmail','AssetURLs','Caption','Notes'];
+  const csvRows = [headers.join(',')];
+
+  rows.forEach(r=>{
+    const vals = [
+      r.PostID||'',
+      (r.Title||'').replace(/"/g,'""'),
+      r.Platform||'',
+      r.Status||'',
+      r.PublishedAt||'',
+      r.ScheduledAt||'',
+      r.UploaderEmail||'',
+      (r.AssetURLs||'').replace(/"/g,'""'),
+      (r.Caption||'').replace(/"/g,'""'),
+      (r.Notes||'').replace(/"/g,'""')
+    ].map(v => /[",\n]/.test(String(v)) ? `"${v}"` : v);
+    csvRows.push(vals.join(','));
+  });
+
+  const blob = new Blob([csvRows.join('\n')], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const m = document.getElementById('archiveMonth')?.value || '';
+  a.href = url;
+  a.download = `archive${m?('-'+m):''}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ================== TABLE RENDER ================== */
+function renderTable(){
+  const wrap = document.getElementById('tableWrap');
+  const rows = ARCHIVE_MODE ? getArchiveFilteredRows() : getActiveFilteredRows();
+
+  if(!rows.length){
+    wrap.innerHTML = `<div class='pill' style="margin:8px 0">
+      ${ARCHIVE_MODE ? 'Belum ada arsip untuk filter ini.' : 'Belum ada konten.'}
+    </div>`;
+    return;
+  }
+
+  const isManager = (MY.role === 'manager');
+
+  const head = ARCHIVE_MODE
+    ? (isManager
+        ? ['PostID','Title','Platform','Status','Published','Schedule','Assets']
+        : ['PostID','Title','Platform','Status','Published','Schedule','Assets','Uploader'])
+    : (isManager
+        ? ['PostID','Title','Platform','Status','Schedule','Assets','Aksi']
+        : ['PostID','Title','Platform','Status','Schedule','Assets','Uploader','Aksi']);
+
+  const body = rows.map(r=>{
+    // --- potong judul: uploader=7, reviewer/manager=10 ---
+    const maxLen = (MY.role === 'uploader') ? 7 : 10;
+
+    const fullTitle = String(r.Title || '');
+    const clipped   = fullTitle.slice(0, maxLen);
+    const dots      = fullTitle.length > maxLen ? '…' : '';
+    const shortTitleText = escapeHtml(clipped + dots);
+
+    // kalau uploader: jadikan link untuk buka detail; kalau manager: text biasa
+    const titleCell = (MY.role === 'uploader')
+      ? `<a href="#" onclick="openDetail('${r.PostID}');return false;" style="color:var(--brand);text-decoration:none;">${shortTitleText}</a>`
+      : shortTitleText;
+
+    const assets = splitAssets(r.AssetURLs).map(u=>`<a href="${u}" target="_blank" rel="noopener">file</a>`).join(', ');
+    const pillClass = r.Status==='Published' ? 'pill ok' : (r.Status==='Revisi' ? 'pill warn' : 'pill');
+    const isUploader = (MY.role === 'uploader');
+    const statusHtml = (isUploader && r.Status === 'Revisi')
+      ? `<span class="${pillClass}">${r.Status}</span>
+        <button type="button" class="btn btn-ghost btn-note" title="Lihat komentar revisi"
+          onclick="openRevNote('${r.PostID}')">💬</button>`
+      : `<span class="${pillClass}">${r.Status}</span>`;
+
+
+    let aksiHtml = '';
+    if (!ARCHIVE_MODE){
+      if(MY.role==='manager'){
+        aksiHtml = `
+          <div class="aksi">
+            <button type="button" class="btn btn-ghost" onclick="openPreview('${r.PostID}')">Preview</button>
+            <button class="btn btn-ok" onclick="openApprove('${r.PostID}')">Approve</button>
+            <button class="btn btn-danger" onclick="openRev('${r.PostID}')">Revisi</button>
+          </div>`;
+      } else {
+        if (r.Status==='Revisi'){
+          aksiHtml = `<div class="aksi"><button class="btn btn-primary" onclick="openReupload('${r.PostID}')">Upload Revisi</button></div>`;
+        } else {
+          if (r.Status==='Revisi'){
+            aksiHtml = `<div class="aksi"><button class="btn btn-primary" onclick="openReupload('${r.PostID}')">Upload Revisi</button></div>`;
+          } else {
+            aksiHtml = `
+              <div class="aksi">
+                <button class="btn btn-ghost" onclick="openStatusPicker('${r.PostID}','${r.Status}')">Ubah Status</button>
+              </div>`;
+          }
+        }
+
+      }
+    }
+
+    const cols = ARCHIVE_MODE
+  ? (isManager
+      ? [
+          r.PostID,
+          titleCell,,
+          r.Platform,
+          statusHtml,
+          wib(r.PublishedAt),
+          wib(r.ScheduledAt),
+          assets
+        ]
+      : [
+          r.PostID,
+          titleCell,,
+          r.Platform,
+          statusHtml,
+          wib(r.PublishedAt),
+          wib(r.ScheduledAt),
+          assets,
+          r.UploaderEmail || ''
+        ])
+  : (isManager
+      ? [
+          r.PostID,
+          titleCell,,
+          r.Platform,
+          statusHtml,
+          wib(r.ScheduledAt),
+          assets,
+          aksiHtml
+        ]
+      : [
+          r.PostID,
+          titleCell,,
+          r.Platform,
+          statusHtml,
+          wib(r.ScheduledAt),
+          assets,
+          r.UploaderEmail || '',
+          aksiHtml
+        ]);
+
+
+    return '<tr>'+cols.map((c,i)=>`<td data-label="${head[i]}">${c}</td>`).join('')+'</tr>';
+  }).join('');
+
+  wrap.innerHTML = `
+  <div class="tbl-outer">
+    <table>
+      <thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+      <tbody>${body}</tbody>
+    </table>
+  </div>`;
+}
+
+/* ===== Manager actions ===== */
+// Helper: pecah AssetURLs (satu URL per baris), bersihkan "undefined" dsb.
+function splitAssets(s){
+  return String(s || '')
+    .split(/\r?\n/)
+    .map(x => (x || '').trim())
+    .filter(x => x && x.toLowerCase() !== 'undefined');
+}
+
+// Helper: escape text untuk HTML
+function escapeHtml(s){
+  return String(s||'').replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"
+  }[c]));
+}
+// --- Sort helper: PostID terbaru dulu (POST-YYYY-#####) ---
+function sortByPostIdDesc(a, b){
+  // Karena format sudah fixed & padded, perbandingan string sudah valid
+  const sa = String(a.PostID || '');
+  const sb = String(b.PostID || '');
+  return sb.localeCompare(sa); // descending
+}
+
+// === PREVIEW ===
+function openPreview(id){
+  const r=(DATA||[]).find(x=>String(x.PostID)===String(id));
+  if(!r){ alert('Data tidak ditemukan.'); return; }
+
+  const assets = splitAssets(r.AssetURLs);
+  let body = `
+    <div><b>${escapeHtml(r.Title || '-')}</b> – <span class='pill'>${escapeHtml(r.Platform || '-')}</span></div>
+    <div class="previewCaption" style="margin-top:8px;">${escapeHtml(r.Caption || '')}</div>
+  `;
+
+  if (assets.length){
+    body += `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">` +
+      assets.map((u,i)=>`<a class="chip" href="${u}" target="_blank" rel="noopener">asset ${i+1}</a>`).join('') +
+    `</div>`;
+  } else {
+    body += `<div class="pill" style="margin-top:10px">Tidak ada file terlampir</div>`;
+  }
+
+  document.getElementById('previewBody').innerHTML = body;
+  document.getElementById('previewModal').style.display = 'flex';
+}
+
+
+function closePreview(){
+  const modal = document.getElementById('previewModal');
+  if (modal) modal.style.display = 'none';
+}
+
+
+
+function openRev(id){ REV_TARGET=id; document.getElementById('revModal').style.display='flex'; }
+function closeRev(){ REV_TARGET=null; document.getElementById('revModal').style.display='none'; }
+async function submitRev(){
+  const comment=document.getElementById('revComment').value;
+  const f=document.getElementById('revFile').files[0];
+  let file=null; if(f){ const b64=await toBase64(f); file={ base64:b64.split(',')[1], name:f.name, mime:f.type }; }
+  startProgress();
+  google.script.run.withSuccessHandler(()=>{ toast('Revisi terkirim'); closeRev(); refresh(); endProgress(); })
+    .withFailureHandler(err=>{ endProgress(); alert(err && err.message ? err.message : String(err)); })
+    .addRevisionAttachment(REV_TARGET, comment, file);
+}
+
+/* ================== UPLOAD REVISI (Uploader) ================== */
+let REUPLOAD_TARGET = null;
+function openReupload(id){
+  REUPLOAD_TARGET = id;
+
+  // Prefill caption sekarang ke textarea
+  const r = (DATA || []).find(x => String(x.PostID) === String(id));
+  const capEl = document.getElementById('reuploadCaption');
+  if (capEl) capEl.value = r ? (r.Caption || '') : '';
+
+  const fileEl = document.getElementById('reuploadFiles');
+  if (fileEl) fileEl.value = '';
+
+  document.getElementById('reuploadModal').style.display = 'flex';
+}
+function closeReupload(){
+  REUPLOAD_TARGET = null;
+  document.getElementById('reuploadModal').style.display = 'none';
+}
+async function submitReupload(){
+  const input = document.getElementById('reuploadFiles');
+  const newCaption = document.getElementById('reuploadCaption')?.value || '';
+
+  const files = [];
+  if (input && input.files && input.files.length){
+    for (const f of input.files){
+      const b64 = await toBase64(f);
+      files.push({ base64:b64.split(',')[1], name:f.name, mime:f.type });
+    }
+  }
+
+  startProgress();
+  google.script.run
+    .withSuccessHandler(()=>{
+      toast('Revisi dikirim');
+      closeReupload();
+      refresh();
+      endProgress();
+    })
+    .withFailureHandler(err=>{
+      endProgress();
+      alert(err && err.message ? err.message : String(err));
+    })
+    // opsi caption + moveStatusTo tetap bisa dipakai bersamaan
+    .reuploadAssets(REUPLOAD_TARGET, files, { caption: newCaption, moveStatusTo: 'Review' });
+}
+
+
+/* APPROVE + optional schedule */
+function openApprove(id){
+  APPROVE_TARGET=id;
+  document.getElementById('schedInput').value='';
+  document.getElementById('schedNote').value='';
+  document.getElementById('schedModal').style.display='flex';
+}
+function closeSched(){ APPROVE_TARGET=null; document.getElementById('schedModal').style.display='none'; }
+function confirmApprove(){
+  if(!APPROVE_TARGET) return;
+  const val=document.getElementById('schedInput').value;
+  const note=document.getElementById('schedNote').value;
+
+  const hasSchedule = !!val;
+  const options = { note };
+  if(hasSchedule){ options.scheduledAt = toISOLocal(new Date(val)); }
+
+  const targetStatus = hasSchedule ? 'Scheduled' : 'Approved';
+
+  startProgress();
+  google.script.run.withSuccessHandler(()=>{
+    toast(targetStatus==='Scheduled' ? 'Scheduled disimpan' : 'Approved');
+    closeSched(); refresh(); endProgress();
+  }).withFailureHandler(err=>{
+    endProgress(); alert(err && err.message ? err.message : String(err));
+  }).updateStatus(APPROVE_TARGET, targetStatus, options);
+}
+
+/* ===== Uploader actions (status picker) ===== */
+function openStatusPicker(postId,current){
+  UPDATING_FROM_STATUS_PICKER = postId;
+  const container = document.getElementById('statusOptions');
+
+  // daftar pilihan + unicode
+  const choices = [
+    {key:'Draft',      label:'Draft',      icon:'⚙️',  cls:'status-draft'},
+    {key:'Review',     label:'Review',     icon:'📄',  cls:'status-review'},
+    {key:'Revisi',     label:'Revisi',     icon:'🤦🏻‍♂️',  cls:'status-revisi'},
+    {key:'Scheduled',  label:'Scheduled',  icon:'⏰',  cls:'status-scheduled'},
+    {key:'Published',  label:'Published',  icon:'✅',  cls:'status-published'}
+  ];
+
+  // render
+  container.classList.add('status-options'); // grid layout
+  container.innerHTML = choices.map(c=>`
+    <button class="status-chip ${c.cls}" onclick="pickStatus('${c.key}')">
+      <span class="ico">${c.icon}</span>
+      <span>${c.label}</span>
+    </button>
+  `).join('');
+
+  document.getElementById('statusModal').style.display='flex';
+}
+
+
+
+function closeStatusPicker(){
+  UPDATING_FROM_STATUS_PICKER=null;
+  document.getElementById('statusModal').style.display='none';
+}
+
+// Helper untuk call backend
+function _updateStatusDirect(status){
+  startProgress();
+  google.script.run.withSuccessHandler(()=>{
+    toast('Status diperbarui');
+    closeStatusPicker();
+    refresh();
+    endProgress();
+  }).withFailureHandler(err=>{
+    endProgress();
+    alert(err && err.message ? err.message : String(err));
+  }).updateStatus(UPDATING_FROM_STATUS_PICKER, status, {});
+}
+// ==== Formatter WIB yang ringan (cache 1x) ====
+const _FMT_WIB = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
+  day: '2-digit', month: 'short', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', hour12: false
+});
+function wib(iso) {
+  if (!iso) return '';
+  const t = Date.parse(iso);
+  if (isNaN(t)) return '';
+  return _FMT_WIB.format(new Date(t)) + ' WIB';
+}
+// ==== key tanggal WIB: "YYYY-MM-DD" tanpa geser UTC ====
+const _WIB_DAY = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric', month: '2-digit', day: '2-digit'
+});
+function dayKeyWIB(d) {
+  if (!d) return '';
+  const x = (d instanceof Date) ? d : new Date(d);
+  if (isNaN(x)) return '';
+  return _WIB_DAY.format(x);   // ex: "2025-10-31"
+}
+
+
+function pickStatus(status){
+  // Normalisasi minimal di sisi front-end
+  const clean = String(status || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+  const map = {
+    draft: 'Draft',
+    design: 'Design',
+    review: 'Review',
+    revisi: 'Revisi',
+    scheduled: 'Scheduled',
+    schedule: 'Scheduled',
+    approved: 'Approved',
+    approve: 'Approved',
+    published: 'Published',
+    publish: 'Published'
+  };
+  const finalStatus = map[clean] || status;
+
+  if(finalStatus === 'Scheduled'){
+    // buka modal schedule (logika kamu sebelumnya)
+    document.getElementById('schedInput').value='';
+    document.getElementById('schedNote').value='';
+    document.getElementById('statusModal').style.display='none';
+    APPROVE_TARGET = UPDATING_FROM_STATUS_PICKER; // reuse
+    document.getElementById('schedModal').style.display='flex';
+    return;
+  }
+
+  if(finalStatus === 'Published'){
+    // konfirmasi dulu seperti sebelumnya
+    showConfirm('Yakin ingin menandai konten ini sebagai Published?', ()=>{
+      _updateStatusDirect('Published');
+    });
+    return;
+  }
+
+  _updateStatusDirect(finalStatus);
+}
+
+
+
+/* ================== CALENDAR ================== */
+let CAL = { y:(new Date()).getFullYear(), m:(new Date()).getMonth() };
+const TODAY_ISO = new Date().toISOString().slice(0,10);
+
+function prevMonth(){ CAL.m--; if(CAL.m<0){ CAL.m=11; CAL.y--; } renderCalendar(); }
+function nextMonth(){ CAL.m++; if(CAL.m>11){ CAL.m=0; CAL.y++; } renderCalendar(); }
+
+function renderCalendar(){
+  const title = new Date(CAL.y,CAL.m,1).toLocaleString(undefined,{month:'long', year:'numeric'});
+  document.getElementById('calTitle').textContent=title;
+
+  const cal = document.getElementById('calendar'); cal.innerHTML='';
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d=>{ const e=document.createElement('div'); e.className='dow'; e.textContent=d; cal.appendChild(e); });
+
+  const end = new Date(CAL.y, CAL.m+1, 0).getDate();
+  const firstDow = (new Date(CAL.y, CAL.m, 1)).getDay();
+
+  for(let i=0;i<firstDow;i++){ const z=document.createElement('div'); cal.appendChild(z); }
+
+  for(let d=1; d<=end; d++){
+    const isoDay = `${CAL.y}-${String(CAL.m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+
+    const cell=document.createElement('div'); cell.className='day';
+    if(isoDay===TODAY_ISO){ cell.classList.add('today'); }
+    const head=document.createElement('div'); head.className='dayHeader'; head.innerHTML=`<span>${d}</span>`;
+    cell.appendChild(head);
+
+    const todays = DATA.filter(r =>r.ScheduledAt && dayKeyWIB(r.ScheduledAt) === isoDay);
+
+    todays.forEach(r=>{
+      const chip=document.createElement('div'); chip.className='chip'; chip.draggable=true;
+      chip.textContent=`${r.Title} (${r.Platform})`; chip.dataset.postId=r.PostID;
+      chip.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain', r.PostID); });
+      cell.appendChild(chip);
+    });
+
+    cell.addEventListener('dragover',e=>e.preventDefault());
+    cell.addEventListener('drop',e=>{
+      e.preventDefault();
+      const pid = e.dataTransfer.getData('text/plain');
+      const newLocal = new Date(CAL.y, CAL.m, d, 9, 0, 0);
+      const isoLocal = toISOLocal(newLocal);
+      startProgress();
+      google.script.run.withSuccessHandler(()=>{ toast('Jadwal dipindah'); refresh(); endProgress(); })
+        .withFailureHandler(err=>{ endProgress(); alert(err && err.message ? err.message : String(err)); })
+        .updateDate(pid, isoLocal);
+    });
+
+    cal.appendChild(cell);
+  }
+}
+
+/* ================== INIT ================== */
+restoreSession();
+
+function renderAuthUI(){
+  const isUploader = MY.role==='uploader' && MY.email;
+  document.getElementById('btnLogin').style.display = isUploader? 'none':'inline-flex';
+  document.getElementById('btnLogout').style.display = isUploader? 'inline-flex':'none';
+  const email = document.getElementById('loginEmail'); 
+  email.value = isUploader? MY.email : ''; 
+  email.disabled=!!isUploader;
+
+  // tampilkan bar tabs sesuai role
+  positionTabs();
+}
+
+</script>
